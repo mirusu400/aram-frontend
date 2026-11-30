@@ -317,24 +317,35 @@ func (u *shellUI) showMobileDrawer(title string, back bool, body *widget.Contain
 		),
 	)
 	contents.AddChild(scroll, header)
+	u.mobileDrawerScroll = scroll
 
 	var window *widget.Window
 	window = widget.NewWindow(
 		widget.WindowOpts.Contents(contents),
 		widget.WindowOpts.Modal(),
-		widget.WindowOpts.CloseMode(widget.CLICK_OUT),
+		widget.WindowOpts.CloseMode(widget.NONE),
 		widget.WindowOpts.Location(location),
 		widget.WindowOpts.ClosedHandler(func(*widget.WindowClosedEventArgs) {
 			if u.menuWindow != window {
 				return
 			}
 			u.menuWindow = nil
+			u.mobileDrawerScroll = nil
 			u.menuIndex = -1
 			u.owner.activeMenu = -1
 			u.commandButtons = make(map[string]*widget.Button)
 			u.owner.finishTouchMenu()
 		}),
 	)
+	// Canceled drags release the UI pointer at (-1, -1). CLICK_OUT would
+	// interpret that synthetic release as a tap outside and close the drawer.
+	window.GetContainer().GetWidget().MouseButtonReleasedEvent.AddHandler(func(event any) {
+		release := event.(*widget.WidgetMouseButtonReleasedEventArgs)
+		point := release.Widget.Rect.Min.Add(image.Pt(release.OffsetX, release.OffsetY))
+		if !release.Inside && point.In(image.Rect(0, 0, viewWidth, viewHeight)) {
+			window.Close()
+		}
+	})
 	u.menuWindow = window
 	u.ui.AddWindow(window)
 }

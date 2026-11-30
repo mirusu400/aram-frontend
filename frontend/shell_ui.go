@@ -18,6 +18,7 @@ type shellUI struct {
 	menuButtons          []*widget.Button
 	mobileMenuButton     *widget.Button
 	menuWindow           *widget.Window
+	mobileDrawerScroll   *widget.ScrollContainer
 	menuIndex            int
 	commandButtons       map[string]*widget.Button
 	toolbarButtons       map[string]*widget.Button
@@ -62,6 +63,7 @@ type shellUI struct {
 	recentSelectedPath   string
 	homeContainer        *widget.Container
 	homeSearchInput      *imeTextInput
+	homeActionsIcon      *widget.GraphicImage
 	homeBody             *widget.Container
 	homeScroll           *widget.ScrollContainer
 	homeRowPaths         []string

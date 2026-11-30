@@ -39,11 +39,12 @@ type imeTextInput struct {
 	dragging bool
 	focused  bool
 
-	scrollOffset  int
-	caretOffset   int
-	blink         int
-	lastText      string
-	nativeRequest int64
+	scrollOffset   int
+	caretOffset    int
+	blink          int
+	lastText       string
+	nativeRequest  int64
+	searchViewport func() (int, int)
 
 	tabOrder int
 	focusMap map[widget.FocusDirection]widget.Focuser

@@ -28,7 +28,10 @@ const (
 )
 
 // homeTabs is the fixed left-to-right tab order.
-func homeTabs() []string {
+func (s *Shell) homeTabs() []string {
+	if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() && len(s.homeLibraryFolders()) == 0 {
+		return []string{homeTabRecent, homeTabFavorites}
+	}
 	return []string{homeTabRecent, homeTabInstalled, homeTabFavorites}
 }
 

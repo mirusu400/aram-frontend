@@ -3,7 +3,32 @@ package frontend
 import (
 	"reflect"
 	"testing"
+
+	"github.com/ebitenui/ebitenui/widget"
 )
+
+func TestMobileDrawerIgnoresCanceledDragAndClosesOnOutsideTap(t *testing.T) {
+	isolateSettledSettings(t)
+	shell := NewShell(NullBackend{}, nil, "")
+	view := shell.interfaceUI
+	view.openMobileMenuRoot()
+	root := view.menuWindow.GetContainer().GetWidget()
+	release := func(x, y int) {
+		root.MouseButtonReleasedEvent.Fire(&widget.WidgetMouseButtonReleasedEventArgs{
+			Widget: root, OffsetX: x-root.Rect.Min.X, OffsetY: y-root.Rect.Min.Y,
+		})
+		view.ui.Update()
+	}
+	release(-1, -1)
+	if view.menuWindow == nil {
+		t.Fatal("canceling a scrolling finger dismissed the drawer")
+	}
+	width, _ := shell.viewportSize()
+	release(width-1, 10)
+	if view.menuWindow != nil {
+		t.Fatal("tap in the margin did not dismiss the drawer")
+	}
+}
 
 type mobileQuickActionBackend struct {
 	NullBackend

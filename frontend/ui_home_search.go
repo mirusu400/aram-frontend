@@ -52,6 +52,7 @@ func (u *shellUI) ensureHomeChrome(shell *Shell) {
 			shell.setHomeFilter(value)
 		},
 	})
+	u.homeSearchInput.searchViewport = shell.viewportSize
 	u.homeContainer.AddChild(u.homeSearchInput)
 
 	clearButton := design.button(
@@ -88,6 +89,7 @@ func (u *shellUI) ensureHomeChrome(shell *Shell) {
 // real button click.
 func (u *shellUI) clearHomeSearch(shell *Shell) {
 	if u.homeSearchInput != nil {
+		u.homeSearchInput.dismissNativeSearch()
 		// SetText alone would not notify Changed (it treats the value as
 		// already current), so the filter is cleared explicitly too.
 		u.homeSearchInput.SetText("")

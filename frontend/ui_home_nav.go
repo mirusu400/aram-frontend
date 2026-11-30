@@ -97,7 +97,7 @@ func (u *shellUI) moveHomeSelection(delta int) {
 
 // switchHomeTab moves to the previous/next tab, wrapping around.
 func (u *shellUI) switchHomeTab(shell *Shell, delta int) {
-	tabs := homeTabs()
+	tabs := shell.homeTabs()
 	current := 0
 	for index, tab := range tabs {
 		if tab == shell.homeTab {

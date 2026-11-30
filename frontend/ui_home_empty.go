@@ -43,6 +43,9 @@ func (u *shellUI) homeEmptyContent(shell *Shell, tab string, folders []string, w
 		addButton("home.clear_search", "Clear search", true, func() { u.clearHomeSearch(shell) })
 	} else if !shell.libraryScanning {
 		addButton("file.open", "Open game file", true, shell.chooseFile)
+		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
+			return content
+		}
 		addButton("home.add_folder", "Add game folder", false, shell.chooseLibraryFolder)
 		if !platformLibraryFolderPickerAvailable() {
 			content.AddChild(homeText(shell.tr("In the browser, open individual game files instead of folders."),

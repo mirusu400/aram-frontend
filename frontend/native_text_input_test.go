@@ -1,10 +1,56 @@
 package frontend
 
 import (
+	"image"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
+
+type recordingSearchHost struct {
+	id        int64
+	dismissed int64
+}
+
+func (h *recordingSearchHost) RequestSearchInput(id int64, _, _ string, _, _, _, _ float64) {
+	h.id = id
+}
+func (h *recordingSearchHost) DismissSearchInput(id int64) { h.dismissed = id }
+
+func TestHomeSearchFiltersDuringNativeComposition(t *testing.T) {
+	isolateSettings(t)
+	host := &recordingSearchHost{}
+	SetNativeSearchInputHost(host)
+	t.Cleanup(func() { SetNativeSearchInputHost(nil) })
+	shell := NewShell(NullBackend{}, nil, "")
+	field := shell.interfaceUI.homeSearchInput
+	field.SetLocation(image.Rect(20, 60, 200, 90))
+	if !field.startNativeEdit() || host.id == 0 {
+		t.Fatal("home search did not open its inline editor")
+	}
+	for _, query := range []string{"ㅎ", "한", "한국", ""} {
+		UpdateNativeSearchInput(host.id, query)
+		field.applyNativeEdit()
+		field.notifyChanged()
+		if shell.homeFilterQuery != query || field.nativeRequest != host.id {
+			t.Fatalf("live filter = %q, pending = %d, want %q, %d", shell.homeFilterQuery, field.nativeRequest, query, host.id)
+		}
+	}
+	SubmitNativeTextInput(host.id, "완료")
+	UpdateNativeSearchInput(host.id, "stale")
+	field.applyNativeEdit()
+	field.notifyChanged()
+	if field.nativeRequest != 0 || shell.homeFilterQuery != "완료" {
+		t.Fatal("Done did not preserve the final filter")
+	}
+	field.startNativeEdit()
+	shell.interfaceUI.clearHomeSearch(shell)
+	SubmitNativeTextInput(host.id, "stale")
+	field.applyNativeEdit()
+	if host.dismissed != host.id || field.GetText() != "" || shell.homeFilterQuery != "" {
+		t.Fatal("cleared search was restored by a late callback")
+	}
+}
 
 type recordingTextInputHost struct {
 	requests []nativeTextInputRequest

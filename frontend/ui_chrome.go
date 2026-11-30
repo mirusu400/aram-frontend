@@ -457,6 +457,7 @@ func (u *shellUI) openMenu(index int) {
 }
 
 func (u *shellUI) closeMenu() {
+	u.mobileDrawerScroll = nil
 	window := u.menuWindow
 	u.menuWindow = nil
 	u.menuIndex = -1

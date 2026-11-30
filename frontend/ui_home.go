@@ -69,6 +69,7 @@ func (u *shellUI) syncHomeSurface(shell *Shell) {
 		return
 	}
 	if !shell.showHomeSurface() {
+		u.homeSearchInput.dismissNativeSearch()
 		u.homeContainer.GetWidget().SetVisibility(widget.Visibility_Hide)
 		u.homeSignature = ""
 		u.homeScroll = nil
@@ -132,7 +133,7 @@ func (u *shellUI) rebuildHomeContent(
 		})
 	}
 
-	installed := tab == homeTabInstalled
+	installed := tab == homeTabInstalled && (platformLibraryFolderPickerAvailable() || !platformUsesTouchLayout())
 	contentTop := u.design.px(homeTabBarHeight + 6)
 	if installed {
 		contentTop = u.design.px(homeTabBarHeight + homeSoftkeyHeight)
@@ -163,7 +164,9 @@ func (u *shellUI) rebuildHomeContent(
 
 	u.homeBody.AddChild(u.homeRowScroll(shell, rows, contentTop, selectedPath))
 
-	u.homeBody.AddChild(u.homeSoftkeyBar(shell, selectedPath))
+	if !platformUsesTouchLayout() {
+		u.homeBody.AddChild(u.homeSoftkeyBar(shell, selectedPath))
+	}
 }
 
 // homeTabBar builds the green-underlined tab strip.
@@ -184,7 +187,7 @@ func (u *shellUI) homeTabBar(shell *Shell, active string) *widget.Container {
 		homeTabInstalled: shell.tr("Library"),
 		homeTabFavorites: shell.tr("Favorites"),
 	}
-	for _, tab := range homeTabs() {
+	for _, tab := range shell.homeTabs() {
 		bar.AddChild(u.homeTabCell(shell, tab, labels[tab], tab == active))
 	}
 	return bar
@@ -312,6 +315,10 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 		background = euiimage.NewNineSliceColor(homeColorRowSelect)
 	}
 	path := row.path
+	actionWidth := 0
+	if platformUsesTouchLayout() {
+		actionWidth = u.design.px(48)
+	}
 	container := widget.NewContainer(
 		widget.ContainerOpts.BackgroundImage(background),
 		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
@@ -319,7 +326,7 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 			widget.WidgetOpts.MinSize(0, u.design.px(homeRowHeight)),
 			widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true}),
 			widget.WidgetOpts.MouseButtonClickedHandler(func(args *widget.WidgetMouseButtonClickedEventArgs) {
-				if args.Button == ebiten.MouseButtonLeft {
+				if args.Button == ebiten.MouseButtonLeft && (actionWidth == 0 || args.OffsetX < args.Widget.Rect.Dx()-actionWidth) {
 					u.onHomeRowClicked(shell, path)
 				}
 			}),
@@ -343,7 +350,12 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 	number.GetWidget().MinWidth = u.design.px(26)
 	left.AddChild(number)
 	left.AddChild(u.homeIconWidget(shell, row.path, row.name))
-	left.AddChild(homeText(shorten(row.name, 48), u.design.Type.Body, homeColorName,
+	title := shorten(row.name, 48)
+	if actionWidth > 0 {
+		width := shell.guestViewportRect(u.viewportWidth, u.viewportHeight).Dx()
+		title = fitTextToWidth(title, u.design.Type.Body, max(1, width-u.design.px(22+26+homeIconSize+24+24)-actionWidth))
+	}
+	left.AddChild(homeText(title, u.design.Type.Body, homeColorName,
 		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
 	container.AddChild(left)
 
@@ -355,15 +367,62 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 				widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
 					HorizontalPosition: widget.AnchorLayoutPositionEnd,
 					VerticalPosition:   widget.AnchorLayoutPositionCenter,
-					Padding:            &widget.Insets{Right: u.design.px(22)},
+					Padding:            &widget.Insets{Right: u.design.px(8) + actionWidth},
 				}),
 			),
 		))
 	}
+	if actionWidth > 0 {
+		if u.homeActionsIcon == nil {
+			icon := drawModernIconAtScale("more", homeColorName, u.design.Scale)
+			u.homeActionsIcon = &widget.GraphicImage{Idle: icon, Pressed: icon}
+		}
+		more := widget.NewButton(
+			widget.ButtonOpts.Image(&widget.ButtonImage{
+				Idle:    euiimage.NewNineSliceColor(homeColorTransparent),
+				Pressed: euiimage.NewNineSliceColor(homeColorRowSelect),
+			}),
+			widget.ButtonOpts.Graphic(u.homeActionsIcon),
+			widget.ButtonOpts.ClickedHandler(func(*widget.ButtonClickedEventArgs) {
+				shell.buttonHaptic()
+				u.openHomeRowActions(shell, row)
+			}),
+		)
+		more.GetWidget().SetTheme(&widget.Theme{})
+		more.GetWidget().MinWidth = actionWidth
+		more.GetWidget().LayoutData = widget.AnchorLayoutData{
+			HorizontalPosition: widget.AnchorLayoutPositionEnd,
+			StretchVertical:    true,
+		}
+		container.AddChild(more)
+	}
 	return container
 }
 
+func (u *shellUI) openHomeRowActions(shell *Shell, row homeRow) {
+	u.highlightHomeRow(row.path)
+	u.closeMenu()
+	shell.activeMenu = mobileMenuRootIndex(shell.menus)
+	u.menuIndex = shell.activeMenu
+	body := u.mobileDrawerBody()
+	body.AddChild(u.mobileDrawerButton(shell.homeFavoriteActionLabel(row.path), "home.favorite", func() {
+		u.dismissMenu()
+		shell.toggleFavoritePath(row.path)
+	}))
+	if currentNativeShortcutHost() != nil {
+		body.AddChild(u.mobileDrawerButton(shell.tr("Create shortcut"), "home.shortcut", func() {
+			u.dismissMenu()
+			shell.pinHomeShortcut(row.path)
+		}))
+	}
+	width := mobileDrawerRect(u.viewportWidth, u.viewportHeight, u.design.Scale).Dx()
+	u.showMobileDrawer(fitTextToWidth(row.name, u.design.Type.Heading, max(1, width-u.design.px(100))), false, body)
+}
+
 func homeBottomBarHeight() int {
+	if platformUsesTouchLayout() {
+		return 0
+	}
 	if currentNativeShortcutHost() != nil {
 		return homeSoftkeyHeight + homeShortcutRowHeight
 	}
@@ -595,13 +654,22 @@ func homeEmptyMessage(shell *Shell, tab string, folders []string, scanning bool)
 		if scanning {
 			return shell.tr("Scanning library…")
 		}
+		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
+			return shell.tr("Open a game file to start playing.")
+		}
 		if len(folders) == 0 {
 			return shell.tr("Add your game folder to build your library.")
 		}
 		return shell.tr("No games found in your library folders. Open a game file or add another folder.")
 	case homeTabFavorites:
+		if platformUsesTouchLayout() {
+			return shell.tr("Open a title’s menu to add it to favorites.")
+		}
 		return shell.tr("No favorites yet. Star a title to keep it here.")
 	default:
+		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
+			return shell.tr("Open a game file to start playing.")
+		}
 		return shell.tr("Open a game file to start playing, or add a folder to your library.")
 	}
 }

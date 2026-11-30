@@ -30,13 +30,27 @@ type nativeTextInputAnswer struct {
 	submitted bool
 }
 
+// NativeSearchInputHost places a live editor over the home search field.
+// Bounds are fractions of the game surface, independent of its render scale.
+type NativeSearchInputHost interface {
+	RequestSearchInput(id int64, hint, value string, left, top, width, height float64)
+	DismissSearchInput(id int64)
+}
+
+func SetNativeSearchInputHost(host NativeSearchInputHost) {
+	nativeTextInput.Lock()
+	defer nativeTextInput.Unlock()
+	nativeTextInput.searchHost = host
+}
+
 var nativeTextInput struct {
 	sync.Mutex
-	host      NativeTextInputHost
-	lastID    int64
-	pendingID int64
-	answerID  int64
-	answer    nativeTextInputAnswer
+	host       NativeTextInputHost
+	searchHost NativeSearchInputHost
+	lastID     int64
+	pendingID  int64
+	answerID   int64
+	answer     nativeTextInputAnswer
 }
 
 // SetNativeTextInputHost attaches or detaches the platform text editor.
@@ -63,16 +77,30 @@ func requestNativeTextInput(label, hint, value string) int64 {
 		nativeTextInput.Unlock()
 		return 0
 	}
-	nativeTextInput.lastID++
-	requestID := nativeTextInput.lastID
-	nativeTextInput.pendingID = requestID
-	nativeTextInput.answerID = 0
+	requestID := beginNativeTextInputLocked()
 	nativeTextInput.Unlock()
 
 	// The host presents platform UI and may block on its own main thread, so
 	// it is called without holding the bridge lock.
 	host.RequestTextInput(requestID, label, hint, value)
 	return requestID
+}
+
+func beginNativeTextInputLocked() int64 {
+	nativeTextInput.lastID++
+	nativeTextInput.pendingID = nativeTextInput.lastID
+	nativeTextInput.answerID = 0
+	return nativeTextInput.lastID
+}
+
+// UpdateNativeSearchInput coalesces IME updates until the next game frame.
+func UpdateNativeSearchInput(id int64, value string) {
+	nativeTextInput.Lock()
+	defer nativeTextInput.Unlock()
+	if id != 0 && nativeTextInput.pendingID == id {
+		nativeTextInput.answerID = id
+		nativeTextInput.answer = nativeTextInputAnswer{text: singleLineText(value), submitted: true}
+	}
 }
 
 // SubmitNativeTextInput reports the text the platform editor accepted.
@@ -100,29 +128,6 @@ func answerNativeTextInput(requestID int64, answer nativeTextInputAnswer) {
 	nativeTextInput.pendingID = 0
 	nativeTextInput.answerID = requestID
 	nativeTextInput.answer = answer
-}
-
-// takeNativeTextInputAnswer reports a finished request exactly once. The
-// widget polls it from Update, so the answer never crosses into the host
-// thread that produced it.
-func takeNativeTextInputAnswer(requestID int64) (nativeTextInputAnswer, bool) {
-	nativeTextInput.Lock()
-	defer nativeTextInput.Unlock()
-	if requestID == 0 || requestID != nativeTextInput.answerID {
-		return nativeTextInputAnswer{}, false
-	}
-	answer := nativeTextInput.answer
-	nativeTextInput.answerID = 0
-	nativeTextInput.answer = nativeTextInputAnswer{}
-	return answer, true
-}
-
-// nativeTextInputPending reports whether the host still owes an answer for
-// requestID.
-func nativeTextInputPending(requestID int64) bool {
-	nativeTextInput.Lock()
-	defer nativeTextInput.Unlock()
-	return requestID != 0 && requestID == nativeTextInput.pendingID
 }
 
 // singleLineText folds what a platform editor may return but a single line
@@ -158,6 +163,22 @@ func (t *imeTextInput) startNativeEdit() bool {
 	if t.nativeRequest != 0 {
 		return true
 	}
+	if t.searchViewport != nil {
+		width, height := t.searchViewport()
+		rect := t.widget.Rect
+		nativeTextInput.Lock()
+		host := nativeTextInput.searchHost
+		if host != nil && width > 0 && height > 0 && !rect.Empty() {
+			id := beginNativeTextInputLocked()
+			nativeTextInput.Unlock()
+			t.nativeRequest = id
+			host.RequestSearchInput(id, t.placeholder, t.field.Text(),
+				float64(rect.Min.X)/float64(width), float64(rect.Min.Y)/float64(height),
+				float64(rect.Dx())/float64(width), float64(rect.Dy())/float64(height))
+			return true
+		}
+		nativeTextInput.Unlock()
+	}
 	requestID := requestNativeTextInput(t.label, t.placeholder, t.field.Text())
 	if requestID == 0 {
 		return false
@@ -180,17 +201,33 @@ func (t *imeTextInput) adoptNativeEdit(previous *imeTextInput) {
 }
 
 func (t *imeTextInput) applyNativeEdit() {
-	answer, ok := takeNativeTextInputAnswer(t.nativeRequest)
-	if !ok {
-		if !nativeTextInputPending(t.nativeRequest) {
-			// Another field superseded this request, so no answer is coming.
-			// Releasing the field keeps it tappable instead of frozen.
-			t.nativeRequest = 0
-		}
+	nativeTextInput.Lock()
+	id := t.nativeRequest
+	answer := nativeTextInput.answer
+	updated := id != 0 && nativeTextInput.answerID == id
+	if updated {
+		nativeTextInput.answerID = 0
+		nativeTextInput.answer = nativeTextInputAnswer{}
+	}
+	if nativeTextInput.pendingID != id {
+		t.nativeRequest = 0
+	}
+	nativeTextInput.Unlock()
+	if updated && answer.submitted {
+		t.setTextValue(answer.text)
+	}
+}
+
+func (t *imeTextInput) dismissNativeSearch() {
+	if t == nil || t.nativeRequest == 0 || t.searchViewport == nil {
 		return
 	}
-	t.nativeRequest = 0
-	if answer.submitted {
-		t.setTextValue(answer.text)
+	nativeTextInput.Lock()
+	host := nativeTextInput.searchHost
+	nativeTextInput.Unlock()
+	if host != nil {
+		host.DismissSearchInput(t.nativeRequest)
+		CancelNativeTextInput(t.nativeRequest)
+		t.nativeRequest = 0
 	}
 }
