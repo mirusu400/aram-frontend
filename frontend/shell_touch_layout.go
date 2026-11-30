@@ -17,7 +17,7 @@ func (s *Shell) touchDeckHeight(width, height int) int {
 		// game panel keeps its whole height with no deck reserved.
 		return 0
 	}
-	if s.settings.TouchControlsOverlay && !s.showHomeSurface() {
+	if s.useSideControls(width, height) || s.settings.TouchControlsOverlay && !s.showHomeSurface() {
 		// Overlay mode leaves a running guest viewport at full height. Home is
 		// an EbitenUI surface drawn after the controls, so letting it fill that
 		// same space would cover the deck and consume its touch input. Keep the
@@ -25,6 +25,13 @@ func (s *Shell) touchDeckHeight(width, height int) int {
 		return 0
 	}
 	return touchDeckHeightWithRenderScale(width, height, s.touchLayoutOptions(), s.renderScale)
+}
+
+func (s *Shell) useSideControls(width, height int) bool {
+	return width > height && platformUsesTouchLayout() && s.input != nil &&
+		!s.touchLayoutEditing && !s.onScreenControlsHidden() && !s.settings.TouchControlsOverlay &&
+		len(s.settings.TouchLayout) == 0 && len(s.settings.TouchHidden) == 0 &&
+		s.settings.TouchDeckRatio == 0 && touchScaleFactor(s.settings.TouchControlScale) == 1
 }
 
 // touchDpadCircular reports whether the on-screen directional cross is drawn
@@ -48,13 +55,15 @@ func (s *Shell) resetCircularPad() {
 }
 
 func (s *Shell) touchLayoutOptions() touchLayoutOptions {
+	width, height := s.viewportSize()
 	options := touchLayoutOptions{
-		Scale:      touchScaleFactor(s.settings.TouchControlScale),
-		Placements: s.settings.TouchLayout,
-		Circular:   s.settings.TouchDpadCircular && platformUsesTouchLayout(),
-		Keypad:     s.touchKeypadVisible(),
-		DeckRatio:  s.settings.TouchDeckRatio,
-		Hidden:     s.settings.TouchHidden,
+		SideControls: s.useSideControls(width, height),
+		Scale:        touchScaleFactor(s.settings.TouchControlScale),
+		Placements:   s.settings.TouchLayout,
+		Circular:     s.settings.TouchDpadCircular && platformUsesTouchLayout(),
+		Keypad:       s.touchKeypadVisible(),
+		DeckRatio:    s.settings.TouchDeckRatio,
+		Hidden:       s.settings.TouchHidden,
 	}
 	if s.touchLayoutEditing {
 		// Everything the editor can change is drafted, so cancelling really

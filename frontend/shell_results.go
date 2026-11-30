@@ -3,6 +3,7 @@ package frontend
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"time"
 )
 
@@ -51,6 +52,13 @@ func (s *Shell) consumeResults() {
 			}
 			if isAudioDiscontinuityCommand(result.command) {
 				s.finishAudioDiscontinuity(s.backend.State())
+			}
+			if result.command == CommandSaveState || result.command == CommandLoadState {
+				if result.title == s.input && s.input != nil {
+					s.state = s.stableState()
+					s.reportStateResult(result)
+				}
+				continue
 			}
 			if result.err != nil {
 				s.state = frontendStateForError(result.err)
@@ -164,6 +172,33 @@ func (s *Shell) consumeResults() {
 			return
 		}
 	}
+}
+
+func (s *Shell) reportStateResult(result commandResult) {
+	var message string
+	duration := 3 * time.Second
+	if result.err != nil {
+		duration = 6 * time.Second
+		reason := result.err.Error()
+		var pathErr *fs.PathError
+		if errors.As(result.err, &pathErr) {
+			reason = pathErr.Err.Error()
+		}
+		if result.command == CommandLoadState && errors.Is(result.err, fs.ErrNotExist) {
+			message = s.trf("No saved state in slot %d", result.slot)
+		} else if result.command == CommandSaveState {
+			message = s.trf("Could not save to slot %d: %s", result.slot, reason)
+		} else {
+			message = s.trf("Could not load from slot %d: %s", result.slot, reason)
+		}
+	} else if result.command == CommandSaveState {
+		message = s.trf("Saved to slot %d", result.slot)
+	} else {
+		message = s.trf("Loaded from slot %d", result.slot)
+	}
+	s.setStatus(message)
+	s.stateNotice = message
+	s.stateNoticeUntil = s.now().Add(duration)
 }
 
 func (s *Shell) consumeBackendResult(result backendResult) {

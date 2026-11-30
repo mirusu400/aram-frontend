@@ -29,6 +29,8 @@ type backendResult struct {
 
 type commandResult struct {
 	command BackendCommand
+	slot    int
+	title   *InputInfo
 	err     error
 }
 
@@ -81,6 +83,8 @@ type Shell struct {
 	fillGuestViewport    bool
 	uiPointerSuppressed  bool
 	status               string
+	stateNotice          string
+	stateNoticeUntil     time.Time
 	input                *InputInfo
 	selectedPath         string
 	temporaryPath        string
@@ -531,6 +535,7 @@ func (s *Shell) Draw(screen *ebiten.Image) {
 	screen.Fill(palette.Canvas)
 	if s.focusModeActive() {
 		s.drawFocusMode(screen)
+		s.drawStateNotice(screen)
 		return
 	}
 	if s.touchLayoutEditing {
@@ -541,6 +546,7 @@ func (s *Shell) Draw(screen *ebiten.Image) {
 		s.drawImmersiveWorkspace(screen)
 		s.drawTouchControls(screen)
 		s.drawTouchChromeToggle(screen)
+		s.drawStateNotice(screen)
 		return
 	}
 	s.drawWorkspace(screen)
@@ -550,6 +556,9 @@ func (s *Shell) Draw(screen *ebiten.Image) {
 		s.interfaceUI.ui.Draw(screen)
 	}
 	s.drawTouchChromeToggle(screen)
+	if platformUsesTouchLayout() && s.panel == nil && s.activeMenu < 0 && s.input != nil && s.problem == nil {
+		s.drawStateNotice(screen)
+	}
 }
 
 func (s *Shell) Layout(outsideWidth, outsideHeight int) (int, int) {

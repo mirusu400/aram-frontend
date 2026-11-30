@@ -251,6 +251,9 @@ func (u *shellUI) sync(shell *Shell) {
 	}
 	for id, button := range u.commandButtons {
 		if command, found := shell.findCommand(id); found {
+			if u.mobileDrawerScroll != nil {
+				command = mobileMenuCommand(shell, command, u.menuIndex == mobileMenuRootIndex(shell.menus))
+			}
 			button.SetText(commandButtonLabel(command, shell))
 			button.GetWidget().Disabled = !command.IsEnabled(shell)
 		}

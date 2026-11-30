@@ -56,10 +56,37 @@ func (s *Shell) drawImmersiveWorkspace(screen *ebiten.Image) {
 	deckTop := bounds.Max.Y - s.px(statusBarHeight) -
 		s.touchDeckHeight(bounds.Dx(), bounds.Dy())
 	viewport := image.Rect(bounds.Min.X, bounds.Min.Y, bounds.Max.X, deckTop)
+	if s.useSideControls(bounds.Dx(), bounds.Dy()) {
+		inset := bounds.Dx() / 4
+		viewport = image.Rect(bounds.Min.X+inset, bounds.Min.Y, bounds.Max.X-inset, bounds.Max.Y)
+	}
 	if viewport.Dx() < s.px(32) || viewport.Dy() < s.px(32) {
 		return
 	}
 	s.drawFilledGuestViewport(screen, viewport)
+}
+
+func (s *Shell) drawStateNotice(screen *ebiten.Image) {
+	if s.stateNotice == "" || !s.now().Before(s.stateNoticeUntil) {
+		return
+	}
+	face := s.design.Type.Body
+	width := max(1, min(s.px(440), screen.Bounds().Dx()-2*s.px(12)))
+	padding := s.px(8)
+	lines := wrapPanelLines(strings.Split(s.stateNotice, "\n"), max(8, (width-2*padding)/s.px(14)), 3)
+	_, fontHeight := text.Measure("Ag", *face, 0)
+	lineHeight := int(math.Ceil(fontHeight)) + s.px(3)
+	textWidth := 0
+	for _, line := range lines {
+		w, _ := text.Measure(line, *face, 0)
+		textWidth = max(textWidth, int(math.Ceil(w)))
+	}
+	width = min(width, textWidth+2*padding)
+	box := rectAt((screen.Bounds().Dx()-width)/2, padding, width, len(lines)*lineHeight+2*padding)
+	ebitenutil.DrawRect(screen, float64(box.Min.X), float64(box.Min.Y), float64(box.Dx()), float64(box.Dy()), color.NRGBA{R: 24, G: 28, B: 32, A: 245})
+	for i, line := range lines {
+		drawCenteredText(screen, fitTextToWidth(line, face, max(1, width-2*padding)), face, color.White, box, box.Min.Y+padding+i*lineHeight)
+	}
 }
 
 // drawFilledGuestViewport draws the guest screen at the largest

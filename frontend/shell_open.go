@@ -207,6 +207,7 @@ func (s *Shell) executeBackend(command BackendCommand) {
 		Slot:    s.settings.StateSlot,
 		Speed:   s.settings.Speed,
 	}
+	title := s.input
 	go func() {
 		var err error
 		if backend, ok := s.backend.(CommandBackend); ok {
@@ -214,7 +215,7 @@ func (s *Shell) executeBackend(command BackendCommand) {
 		} else {
 			err = s.backend.Execute(context.Background(), command)
 		}
-		s.commandResults <- commandResult{command: command, err: err}
+		s.commandResults <- commandResult{command: command, slot: request.Slot, title: title, err: err}
 	}()
 }
 

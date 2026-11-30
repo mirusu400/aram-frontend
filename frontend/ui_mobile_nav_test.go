@@ -1,11 +1,62 @@
 package frontend
 
 import (
+	"errors"
+	"io/fs"
 	"reflect"
 	"testing"
 
 	"github.com/ebitenui/ebitenui/widget"
 )
+
+func TestQuickLabelsSurviveMenuRefresh(t *testing.T) {
+	isolateSettledSettings(t)
+	backend := newMobileQuickActionShell(FrontendRunning, true).backend
+	shell := NewShell(backend, nil, "")
+	shell.input = &InputInfo{DisplayName: "Test"}
+	shell.state = FrontendRunning
+	view := shell.interfaceUI
+	view.openMobileMenuRoot()
+	for _, step := range []struct {
+		state FrontendState
+		pause string
+		slot  int
+	}{
+		{FrontendRunning, "Pause", 2}, {FrontendPaused, "Resume", 3},
+	} {
+		shell.state, shell.settings.StateSlot = step.state, step.slot
+		view.sync(shell)
+		if got := view.commandButtons["emu.pause"].Text().Label; got != shell.tr(step.pause) {
+			t.Fatalf("pause button = %q", got)
+		}
+		if got := view.commandButtons["emu.load_state"].Text().Label; got != shell.trf("Load from slot %d", step.slot) {
+			t.Fatalf("load button = %q", got)
+		}
+	}
+}
+
+func TestStateFeedbackUsesRequestedSlot(t *testing.T) {
+	isolateSettledSettings(t)
+	shell := NewShell(NullBackend{}, nil, "")
+	shell.input = &InputInfo{DisplayName: "Test"}
+	shell.settings.StateSlot = 9
+	for _, tc := range []struct {
+		command BackendCommand
+		err     error
+		want    string
+	}{
+		{CommandSaveState, nil, shell.trf("Saved to slot %d", 2)},
+		{CommandLoadState, nil, shell.trf("Loaded from slot %d", 2)},
+		{CommandLoadState, errors.New("empty"), shell.trf("Could not load from slot %d: %s", 2, "empty")},
+		{CommandLoadState, &fs.PathError{Op: "open", Path: "missing.state", Err: fs.ErrNotExist}, shell.trf("No saved state in slot %d", 2)},
+	} {
+		shell.commandResults <- commandResult{command: tc.command, slot: 2, title: shell.input, err: tc.err}
+		shell.consumeResults()
+		if shell.stateNotice != tc.want || shell.status != tc.want || !shell.now().Before(shell.stateNoticeUntil) {
+			t.Fatalf("feedback = %q, want %q", shell.stateNotice, tc.want)
+		}
+	}
+}
 
 func TestMobileDrawerIgnoresCanceledDragAndClosesOnOutsideTap(t *testing.T) {
 	isolateSettledSettings(t)
@@ -15,7 +66,7 @@ func TestMobileDrawerIgnoresCanceledDragAndClosesOnOutsideTap(t *testing.T) {
 	root := view.menuWindow.GetContainer().GetWidget()
 	release := func(x, y int) {
 		root.MouseButtonReleasedEvent.Fire(&widget.WidgetMouseButtonReleasedEventArgs{
-			Widget: root, OffsetX: x-root.Rect.Min.X, OffsetY: y-root.Rect.Min.Y,
+			Widget: root, OffsetX: x - root.Rect.Min.X, OffsetY: y - root.Rect.Min.Y,
 		})
 		view.ui.Update()
 	}

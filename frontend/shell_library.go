@@ -62,7 +62,11 @@ func (s *Shell) guestViewportRect(width, height int) image.Rectangle {
 	if s.virtualKeypadVisible() {
 		contentRight -= virtualKeypadReservedWidthFor(width)
 	}
-	viewportPanel := image.Rect(s.px(12), contentTop, contentRight, contentBottom)
+	left := s.px(12)
+	if s.useSideControls(width, height) {
+		left, contentRight = width/4, width-width/4
+	}
+	viewportPanel := image.Rect(left, contentTop, contentRight, contentBottom)
 	return image.Rect(
 		viewportPanel.Min.X+s.px(6),
 		viewportPanel.Min.Y+s.px(6),

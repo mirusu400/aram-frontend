@@ -34,10 +34,21 @@ func mobileQuickCommands(shell *Shell) []Command {
 		if !found || !command.IsEnabled(shell) {
 			continue
 		}
-		// Desktop shortcuts add noise in the touch-first quick section. They stay
-		// visible in the full categories for users with an attached keyboard.
+		commands = append(commands, mobileMenuCommand(shell, command, true))
+	}
+	return commands
+}
+
+func mobileMenuCommand(shell *Shell, command Command, quick bool) Command {
+	switch command.ID {
+	case "emu.save_state":
+		command.DynamicLabel = func(s *Shell) string { return s.trf("Save to slot %d", s.settings.StateSlot) }
+	case "emu.load_state":
+		command.DynamicLabel = func(s *Shell) string { return s.trf("Load from slot %d", s.settings.StateSlot) }
+	}
+	if quick {
 		command.Shortcut = ""
-		switch id {
+		switch command.ID {
 		case "file.open":
 			command.Label = "Open game file"
 		case "emu.configure":
@@ -49,9 +60,8 @@ func mobileQuickCommands(shell *Shell) []Command {
 				command.Label = "Resume"
 			}
 		}
-		commands = append(commands, command)
 	}
-	return commands
+	return command
 }
 
 func mobileMenuRootIndex(menus []Menu) int {
@@ -164,7 +174,7 @@ func (u *shellUI) openMobileMenuCategory(index int) {
 
 	body := u.mobileDrawerBody()
 	for _, command := range u.owner.menus[index].Commands {
-		body.AddChild(u.mobileCommandButton(command))
+		body.AddChild(u.mobileCommandButton(mobileMenuCommand(u.owner, command, false)))
 	}
 	u.showMobileDrawer(u.owner.tr(u.owner.menus[index].Label), true, body)
 }

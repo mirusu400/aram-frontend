@@ -32,8 +32,9 @@ const (
 // touchLayoutOptions carries the user-configurable parts of the on-screen
 // control layout: a size multiplier and per-button custom positions.
 type touchLayoutOptions struct {
-	Scale      float64
-	Placements map[string]TouchPlacement
+	SideControls bool
+	Scale        float64
+	Placements   map[string]TouchPlacement
 	// Circular replaces the five directional-cross slots with one movable
 	// round-pad slot. Each mode keeps its own placement records.
 	Circular bool
@@ -69,7 +70,8 @@ type touchDeckMetrics struct {
 	// scaled is the full user-scaled button size a repositioned button takes,
 	// before the geometric fit clamps the default grid.
 	scaled  int
-	gridTop int
+	numberX int
+	numberY int
 	dpadX   int
 	dpadY   int
 	actionX int
@@ -82,6 +84,28 @@ func touchDeckMetricsFor(width, height int, options touchLayoutOptions) touchDec
 
 func touchDeckMetricsForScale(width, height int, options touchLayoutOptions, renderScale float64) touchDeckMetrics {
 	px := func(value int) int { return scaledPixels(value, renderScale) }
+	if options.SideControls {
+		margin, gap := px(8), px(4)
+		top := px(mobileAppBarHeight) + margin
+		space := height - top - px(statusBarHeight) - margin
+		rows := 3
+		if options.Keypad {
+			rows = 5 // Two soft-key rows above the directional pad.
+		}
+		size := max(1, min(px(72), (width/4-2*margin-2*gap)/3, (space-(rows-1)*gap)/rows))
+		step := size + gap
+		right := width - margin - 3*size - 2*gap
+		centerTop := func(n int) int { return top + (space-(n*step-gap))/2 }
+		m := touchDeckMetrics{buttonSize: size, scaled: size, gap: gap,
+			dpadX: margin + step, dpadY: centerTop(3) + step,
+			actionX: right, actionY: centerTop(2) + step,
+			numberX: right, numberY: centerTop(4)}
+		if options.Keypad {
+			m.actionX, m.actionY = margin, centerTop(5)+step
+			m.dpadY = centerTop(5) + 3*step
+		}
+		return m
+	}
 	deckHeight := touchDeckHeightWithRenderScale(width, height, options, renderScale)
 	deckTop := height - px(statusBarHeight) - deckHeight
 	margin := max(px(12), min(px(28), width/32))
@@ -118,7 +142,8 @@ func touchDeckMetricsForScale(width, height int, options touchLayoutOptions, ren
 		buttonSize: buttonSize,
 		gap:        gap,
 		scaled:     scaled,
-		gridTop:    gridTop,
+		numberX:    max(0, (width-buttonSize*3-gap*2)/2),
+		numberY:    gridTop + 3*(buttonSize+gap),
 		dpadX:      margin + buttonSize,
 		dpadY:      gridTop + buttonSize + gap,
 		actionX:    width - margin - buttonSize*3 - gap*2,
@@ -175,7 +200,7 @@ func touchControlButtonsWithRenderScale(
 	}...)
 	if options.Keypad {
 		buttons = append(buttons, numericTouchButtons(
-			width, metrics.gridTop+buttonSize*3+gap*3, buttonSize, gap)...)
+			metrics.numberX, metrics.numberY, buttonSize, gap)...)
 	}
 	buttons = visibleTouchButtons(buttons, options.Hidden)
 	for index := range buttons {
@@ -565,9 +590,7 @@ func phoneKeypadLayout() [4][3]touchButton {
 // numericTouchButtons lays the keypad out as a centered 3x4 grid starting at
 // top. Every key is an ordinary deck button, so the layout editor can move it
 // and a saved placement overrides this default like any other.
-func numericTouchButtons(width, top, size, gap int) []touchButton {
-	gridWidth := size*3 + gap*2
-	left := max(0, (width-gridWidth)/2)
+func numericTouchButtons(left, top, size, gap int) []touchButton {
 	buttons := make([]touchButton, 0, 12)
 	for row, keys := range phoneKeypadLayout() {
 		for column, button := range keys {

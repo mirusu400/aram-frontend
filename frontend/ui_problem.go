@@ -58,7 +58,9 @@ func (u *shellUI) syncProblemSurface(shell *Shell) {
 	}
 	title, guidance := problemPresentation(shell)
 	addText(title, true)
-	addText(strings.TrimSpace(problem.Reason), false)
+	if !platformUsesTouchLayout() {
+		addText(strings.TrimSpace(problem.Reason), false)
+	}
 	addText(guidance, false)
 	addButton := func(id, label string, primary bool, action func()) {
 		style := design.Components.SubtleButton
@@ -72,6 +74,9 @@ func (u *shellUI) syncProblemSurface(shell *Shell) {
 		content.AddChild(button)
 	}
 	addButton("file.open", "Open another file", true, shell.chooseFile)
+	if platformUsesTouchLayout() {
+		addText(strings.TrimSpace(problem.Reason), false)
+	}
 	addButton("help.issue", "Report Issue", false, shell.openIssueTrackerForProblem)
 	detailsLabel := "Show technical details"
 	if u.problemExpanded {

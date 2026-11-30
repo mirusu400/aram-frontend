@@ -274,7 +274,7 @@ func (s *Shell) onScreenControlsHidden() bool {
 	if !platformUsesTouchLayout() {
 		return false
 	}
-	if s.secondaryKeypad.Load() {
+	if s.secondaryKeypad.Load() || s.problem != nil && !s.touchLayoutEditing {
 		return true
 	}
 	if s.showHomeSurface() {

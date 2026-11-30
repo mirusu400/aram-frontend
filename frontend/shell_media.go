@@ -39,6 +39,7 @@ func (s *Shell) releaseCurrentInput(deleteTemporary bool) error {
 		s.temporaryPath = ""
 	}
 	s.input = nil
+	s.stateNotice = ""
 	s.firmwareSession = false
 	s.selectedPath = ""
 	s.problem = nil

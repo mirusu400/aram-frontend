@@ -1,9 +1,34 @@
 package frontend
 
 import (
+	"image"
 	"math"
 	"testing"
 )
+
+func TestLandscapeControlsLeaveGuestAndChromeClear(t *testing.T) {
+	for _, viewport := range []image.Point{{960, 480}, {640, 360}, {1440, 900}} {
+		for _, circular := range []bool{false, true} {
+			for _, keypad := range []bool{false, true} {
+				w, h := viewport.X, viewport.Y
+				opts := touchLayoutOptions{SideControls: true, Keypad: keypad, Circular: circular}
+				buttons := touchControlButtonsWithRenderScale(w, h, opts, 1.25)
+				screen := image.Rect(0, scaledPixels(mobileAppBarHeight, 1.25), w, h-scaledPixels(statusBarHeight, 1.25))
+				guest := image.Rect(w/4, 0, w-w/4, h)
+				for i, button := range buttons {
+					if button.Bounds.Empty() || !button.Bounds.In(screen) || button.Bounds.Overlaps(guest) {
+						t.Fatalf("%v: %s has unusable bounds %v", viewport, button.ID, button.Bounds)
+					}
+					for _, other := range buttons[:i] {
+						if other.Bounds.Overlaps(button.Bounds) {
+							t.Fatalf("%v: %s and %s overlap", viewport, other.ID, button.ID)
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 func TestTouchScaleFactorClampsThePersistedPercent(t *testing.T) {
 	tests := map[int]float64{
