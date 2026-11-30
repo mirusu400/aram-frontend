@@ -8,6 +8,21 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 )
 
+func TestHomeUpdatesEmptyStateWhenSearchStillHasNoMatches(t *testing.T) {
+	isolateSettledSettings(t)
+	shell := NewShell(NullBackend{}, nil, "")
+	view := shell.interfaceUI
+	previous := view.homeScroll
+	for _, query := range []string{"abc", "abcd", ""} {
+		shell.setHomeFilter(query)
+		view.syncHomeSurface(shell)
+		if view.homeScroll == previous {
+			t.Fatalf("home reused stale empty-state content for query %q", query)
+		}
+		previous = view.homeScroll
+	}
+}
+
 func TestHomeSingleClickNeverLaunchesPreselectedRow(t *testing.T) {
 	isolateSettledSettings(t)
 	shell := NewShell(NullBackend{}, nil, "")

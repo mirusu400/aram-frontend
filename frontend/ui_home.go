@@ -679,6 +679,9 @@ func homeEmptyMessage(shell *Shell, tab string, folders []string, scanning bool)
 func homeSignature(shell *Shell, tab string, rect image.Rectangle, entries []LibraryEntry, folders []string) string {
 	builder := make([]byte, 0, 128)
 	builder = fmt.Appendf(builder, "home|%dx%d|%s|scan=%t|", rect.Dx(), rect.Dy(), tab, shell.libraryScanning)
+	if len(entries) == 0 {
+		builder = fmt.Appendf(builder, "query=%q|", strings.TrimSpace(shell.homeFilterQuery))
+	}
 	if currentNativeShortcutHost() != nil {
 		builder = append(builder, 'S')
 	}

@@ -19,13 +19,17 @@ type surfaceTouchScroll struct {
 // list cannot also launch the row under the finger when it is released.
 func (u *shellUI) updateSurfaceTouchScroll(shell *Shell) {
 	var scroll *widget.ScrollContainer
-	if platformUsesTouchLayout() && shell.activeMenu >= 0 && u.menuWindow != nil {
-		scroll = u.mobileDrawerScroll
-	} else if platformUsesTouchLayout() && shell.panel == nil && shell.activeMenu < 0 && !shell.dialogOpen &&
-		!shell.focusModeActive() && !shell.touchChromeHiddenActive() && !shell.touchLayoutEditing {
-		if shell.problem != nil && !shell.loading {
+	if platformUsesTouchLayout() && !shell.dialogOpen {
+		switch {
+		case shell.activeMenu >= 0:
+			scroll = u.mobileDrawerScroll
+		case shell.panel != nil:
+			if shell.panel.Kind == "recent" {
+				scroll = u.recentScroll
+			}
+		case shell.problem != nil && !shell.loading && !shell.touchLayoutEditing:
 			scroll = u.problemScroll
-		} else if shell.showHomeSurface() {
+		case shell.showHomeSurface():
 			scroll = u.homeScroll
 		}
 	}

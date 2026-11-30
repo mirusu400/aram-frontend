@@ -277,10 +277,15 @@ func (s *Shell) onScreenControlsHidden() bool {
 	if s.secondaryKeypad.Load() {
 		return true
 	}
-	// Leave the space above the system IME to the filtered game list.
-	if s.showHomeSurface() && s.interfaceUI != nil && s.interfaceUI.homeSearchInput != nil &&
-		s.interfaceUI.homeSearchInput.nativeRequest != 0 {
-		return true
+	if s.showHomeSurface() {
+		width, height := s.viewportSize()
+		if width > height {
+			return true
+		}
+		// Leave the space above the system IME to the filtered game list.
+		if s.interfaceUI != nil && s.interfaceUI.homeSearchInput != nil && s.interfaceUI.homeSearchInput.nativeRequest != 0 {
+			return true
+		}
 	}
 	return s.controllerConnected.Load() && !s.settings.ShowControlsWithPad
 }
