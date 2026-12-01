@@ -47,7 +47,7 @@ func (s *Shell) releaseCurrentInput(deleteTemporary bool) error {
 	s.frameGeneration++
 	s.toolGeneration++
 	s.resetExternalRequestPrompt()
-	if s.panel != nil && s.panel.Tool == ToolMemory {
+	if s.panel != nil && (s.panel.Tool == ToolMemory || s.panel.Kind == smsPanelKind) {
 		s.panel = nil
 	}
 	s.frameRunPending = false
