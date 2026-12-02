@@ -238,8 +238,9 @@ type Settings struct {
 // Android document picker hands back an opaque content:// URI, so the name
 // captured at open time is the only readable label either surface has.
 type RecentEntry struct {
-	Path string `json:"path"`
-	Name string `json:"name,omitempty"`
+	Path     string `json:"path"`
+	Name     string `json:"name,omitempty"`
+	Firmware bool   `json:"firmware,omitempty"`
 	// SHA256 identifies the input bytes so the same title reached through
 	// another path - a mobile host's fresh import copy, a file dropped from
 	// a second folder - replaces its earlier entry instead of joining it.
@@ -252,8 +253,7 @@ type RecentEntry struct {
 func (e *RecentEntry) UnmarshalJSON(data []byte) error {
 	var path string
 	if err := json.Unmarshal(data, &path); err == nil {
-		e.Path = path
-		e.Name = ""
+		*e = RecentEntry{Path: path}
 		return nil
 	}
 	type recentEntryAlias RecentEntry
@@ -577,7 +577,7 @@ func titleSettingsKey(input *InputInfo) string {
 // whatever name a prior entry for the same input already carried, so a
 // caller that cannot supply one does not blank out a good name already on
 // file. sha256 may be empty for a backend that cannot identify the bytes.
-func (s *Settings) addRecent(path, name, sha256 string) {
+func (s *Settings) addRecent(path, name, sha256 string, firmware bool) {
 	absolute, err := filepath.Abs(path)
 	if err == nil {
 		path = absolute
@@ -598,7 +598,7 @@ func (s *Settings) addRecent(path, name, sha256 string) {
 			}
 		}
 	}
-	recent := []RecentEntry{{Path: path, Name: name, SHA256: sha256}}
+	recent := []RecentEntry{{Path: path, Name: name, SHA256: sha256, Firmware: firmware}}
 	for _, existing := range s.RecentFiles {
 		if sameInput(existing) {
 			continue

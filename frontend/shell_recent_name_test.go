@@ -31,7 +31,7 @@ func TestReopeningARecentInputKeepsItsName(t *testing.T) {
 		openStageResults: make(chan OpenStage, 4),
 	}
 	shell.settings.Language = string(LanguageEnglish)
-	shell.settings.addRecent(importPath, realName, "93d5b6b8")
+	shell.settings.addRecent(importPath, realName, "93d5b6b8", false)
 
 	for _, open := range []struct {
 		name string
@@ -58,8 +58,22 @@ func TestReopeningARecentInputKeepsItsName(t *testing.T) {
 
 func TestRememberedDisplayNameIgnoresUnknownPaths(t *testing.T) {
 	shell := &Shell{settings: defaultSettings()}
-	shell.settings.addRecent("/imports/9f2c/title.zip", "title.zip", "aa")
-	if name := shell.rememberedDisplayName("/elsewhere/title.zip"); name != "" {
+	shell.settings.addRecent("/imports/9f2c/title.zip", "title.zip", "aa", false)
+	if name := shell.rememberedEntry("/elsewhere/title.zip").Name; name != "" {
 		t.Fatalf("rememberedDisplayName = %q, want empty for an unknown path", name)
+	}
+}
+
+func TestRememberedFirmwareRequest(t *testing.T) {
+	shell := &Shell{settings: defaultSettings()}
+	folder := t.TempDir()
+	shell.settings.addRecent(folder, "Legacy phone", "", false)
+	if r := shell.rememberedRequest(folder); !r.Firmware || r.DisplayName != "Legacy phone" {
+		t.Fatalf("legacy firmware folder reopened as %+v", r)
+	}
+	const imported = "/imports/opaque-phone"
+	shell.settings.addRecent(imported, "Phone", "", true)
+	if r := shell.rememberedRequest(imported); !r.Firmware || r.DisplayName != "Phone" {
+		t.Fatalf("stored firmware entry reopened as %+v", r)
 	}
 }

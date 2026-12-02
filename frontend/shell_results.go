@@ -212,7 +212,7 @@ func (s *Shell) consumeBackendResult(result backendResult) {
 		s.selectedPath = result.request.Path
 		s.lastOpenRequest = result.request
 		if result.request.Path != "" && !result.request.Temporary {
-			s.settings.addRecent(result.request.Path, result.info.DisplayName, result.info.SHA256)
+			s.settings.addRecent(result.request.Path, result.info.DisplayName, result.info.SHA256, result.request.Firmware)
 			_ = s.settings.save()
 		}
 	}
