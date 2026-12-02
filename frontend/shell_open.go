@@ -3,6 +3,7 @@ package frontend
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -49,6 +50,10 @@ func (s *Shell) consumePickerResult(result pickerResult) {
 	if result.operation == operationLibraryFolder {
 		s.state = s.preDialogState
 		s.addLibraryFolderPath(result.path)
+		return
+	}
+	if result.operation == operationRecent {
+		s.openRecentPath(result.path)
 		return
 	}
 	s.openRequest(OpenRequest{
@@ -115,16 +120,28 @@ func (s *Shell) openRecentPath(path string) {
 		return
 	}
 	s.panel = nil
-	s.openRequest(OpenRequest{Path: path, DisplayName: s.rememberedDisplayName(path)})
+	s.openRequest(s.rememberedRequest(path))
 }
 
-// rememberedDisplayName recovers the name the recent list already knows for
+func (s *Shell) rememberedRequest(path string) OpenRequest {
+	entry := s.rememberedEntry(path)
+	firmware := entry.Firmware
+	// Older settings and the Favorites tab only identify a firmware folder by path.
+	if !firmware {
+		if info, err := os.Stat(path); err == nil {
+			firmware = info.IsDir()
+		}
+	}
+	return OpenRequest{Path: path, DisplayName: entry.Name, Firmware: firmware}
+}
+
+// rememberedEntry recovers the name and input kind the recent list knows for
 // path. A mobile host imports an input into private storage under a generated
 // file name, so the path's own base name is a UUID the user never saw; the
 // name the host reported at import time is kept in the recent entry. Reopening
 // without it would both mislabel the session and, through addRecent, overwrite
 // the good name with the generated one.
-func (s *Shell) rememberedDisplayName(path string) string {
+func (s *Shell) rememberedEntry(path string) RecentEntry {
 	// addRecent stores an absolute, cleaned path, so match the way it wrote
 	// the entry rather than the string a caller happened to hold.
 	if absolute, err := filepath.Abs(path); err == nil {
@@ -133,10 +150,10 @@ func (s *Shell) rememberedDisplayName(path string) string {
 	path = filepath.Clean(path)
 	for _, entry := range s.settings.RecentFiles {
 		if strings.EqualFold(filepath.Clean(entry.Path), path) {
-			return entry.Name
+			return entry
 		}
 	}
-	return ""
+	return RecentEntry{}
 }
 
 func (s *Shell) openRequest(request OpenRequest) {

@@ -7,7 +7,7 @@ func (s *Shell) pinHomeShortcut(path string) {
 	if path == "" || host == nil {
 		return
 	}
-	title := s.rememberedDisplayName(path)
+	title := s.rememberedEntry(path).Name
 	for _, entry := range s.homeTabEntries(s.homeTab) {
 		if entry.Path == path && entry.Name != "" {
 			title = entry.Name
