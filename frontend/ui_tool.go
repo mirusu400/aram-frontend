@@ -221,6 +221,8 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 			func() {
 				if panel.Kind == "issue-report" {
 					shell.executeIssueReportAction(action.ID, panel.FieldValues)
+				} else if panel.Kind == smsPanelKind {
+					shell.deliverPanelSMS(panel)
 				} else if panel.Kind == externalRequestPanelKind {
 					shell.executeExternalRequestAction(action.ID)
 				} else {

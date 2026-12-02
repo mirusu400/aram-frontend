@@ -229,6 +229,8 @@ func defaultMenus() []Menu {
 		{
 			Label: "Tools",
 			Commands: []Command{
+				{ID: "tools.receive_sms", Label: "Receive Virtual SMS...", Enabled: (*Shell).canReceiveSMS,
+					DisabledReason: "The running title must support incoming SMS", Action: (*Shell).openSMSPanel},
 				{ID: "tools.cheats", Label: "Cheat Manager", Action: func(shell *Shell) { shell.openToolPanel(ToolCheats) }},
 				{ID: "tools.memory", Label: "Memory Search", Action: func(shell *Shell) { shell.openToolPanel(ToolMemory) }},
 				{ID: "tools.patches", Label: "Patch Manager", Action: func(shell *Shell) { shell.openToolPanel(ToolPatches) }},
