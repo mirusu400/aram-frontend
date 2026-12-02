@@ -198,6 +198,34 @@ func (s *Shell) openRequest(request OpenRequest) {
 }
 
 func (s *Shell) executeBackend(command BackendCommand) {
+	s.runBackendCommand(command, func(request CommandRequest) error {
+		if backend, ok := s.backend.(CommandBackend); ok {
+			return backend.ExecuteCommand(context.Background(), request)
+		}
+		return s.backend.Execute(context.Background(), request.Command)
+	})
+}
+
+func (s *Shell) offlineSIM() (bool, bool) {
+	backend, ok := s.backend.(OfflineSIMBackend)
+	if !ok || s.input == nil || s.loading {
+		return false, false
+	}
+	return backend.OfflineSIM()
+}
+
+func (s *Shell) toggleOfflineSIM() {
+	inserted, supported := s.offlineSIM()
+	if !supported {
+		return
+	}
+	backend := s.backend.(OfflineSIMBackend)
+	s.runBackendCommand(CommandReset, func(CommandRequest) error {
+		return backend.RestartWithOfflineSIM(context.Background(), !inserted)
+	})
+}
+
+func (s *Shell) runBackendCommand(command BackendCommand, execute func(CommandRequest) error) {
 	if s.busyCommands[command] {
 		s.setStatus(s.trf(
 			"%s: already in progress",
@@ -226,12 +254,7 @@ func (s *Shell) executeBackend(command BackendCommand) {
 	}
 	title := s.input
 	go func() {
-		var err error
-		if backend, ok := s.backend.(CommandBackend); ok {
-			err = backend.ExecuteCommand(context.Background(), request)
-		} else {
-			err = s.backend.Execute(context.Background(), command)
-		}
+		err := execute(request)
 		s.commandResults <- commandResult{command: command, slot: request.Slot, title: title, err: err}
 	}()
 }

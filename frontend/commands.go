@@ -1,11 +1,14 @@
 package frontend
 
+import "slices"
+
 type Command struct {
 	ID       string
 	Label    string
 	Shortcut string
 	Backend  BackendCommand
 	Enabled  func(*Shell) bool
+	Visible  func(*Shell) bool
 	// DisabledReason explains an Enabled that reports false. A command whose
 	// unavailability is a property of the backend rather than of transient
 	// shell state needs to say which, so the menu is not simply greyed out
@@ -23,6 +26,9 @@ func (c Command) DisplayLabel(shell *Shell) string {
 }
 
 func (c Command) Availability(shell *Shell) Capability {
+	if c.Visible != nil && !c.Visible(shell) {
+		return Capability{}
+	}
 	if c.Enabled != nil && !c.Enabled(shell) {
 		if c.DisabledReason != "" {
 			return Capability{Reason: shell.tr(c.DisabledReason)}
@@ -56,6 +62,12 @@ func (c Command) IsEnabled(shell *Shell) bool {
 type Menu struct {
 	Label    string
 	Commands []Command
+}
+
+func (m Menu) visibleCommands(shell *Shell) []Command {
+	return slices.DeleteFunc(slices.Clone(m.Commands), func(c Command) bool {
+		return c.Visible != nil && !c.Visible(shell)
+	})
 }
 
 func defaultMenus() []Menu {
@@ -100,6 +112,21 @@ func defaultMenus() []Menu {
 				{ID: "emu.frame", Label: "Frame Advance", Shortcut: "F7", Backend: CommandFrame},
 				{ID: "emu.stop", Label: "Stop", Shortcut: "F8", Backend: CommandStop},
 				{ID: "emu.reset", Label: "Reset", Shortcut: "Ctrl+R", Enabled: hasInput, Action: (*Shell).restartCurrentTitle},
+				{
+					ID:    "emu.offline_sim",
+					Label: "Restart with offline test SIM",
+					Visible: func(s *Shell) bool {
+						_, supported := s.offlineSIM()
+						return supported
+					},
+					DynamicLabel: func(s *Shell) string {
+						if inserted, _ := s.offlineSIM(); inserted {
+							return s.tr("Restart with empty SIM slot")
+						}
+						return s.tr("Restart with offline test SIM")
+					},
+					Action: (*Shell).toggleOfflineSIM,
+				},
 				{ID: "emu.fast_forward", Label: "Fast Forward", Backend: CommandFastForward},
 				{ID: "emu.load_state", Label: "Load State", Shortcut: "F9", Backend: CommandLoadState},
 				{ID: "emu.save_state", Label: "Save State", Shortcut: "F10", Backend: CommandSaveState},

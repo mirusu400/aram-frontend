@@ -135,6 +135,8 @@
   "Frame Advance": "Frame Advance",
   "Stop": "Stop",
   "Reset": "Reset",
+  "Restart with empty SIM slot": "Restart with empty SIM slot",
+  "Restart with offline test SIM": "Restart with offline test SIM",
   "Fast Forward": "Fast Forward",
   "Load State": "Load State",
   "Save State": "Save State",
