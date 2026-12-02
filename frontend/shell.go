@@ -703,7 +703,7 @@ func (s *Shell) handlePointerPress(x, y int) {
 		return
 	}
 	index := (y - menuHeight) / effectiveMenuItemHeight()
-	commands := s.menus[s.activeMenu].Commands
+	commands := s.menus[s.activeMenu].visibleCommands(s)
 	if index < 0 || index >= len(commands) {
 		s.activeMenu = -1
 		return

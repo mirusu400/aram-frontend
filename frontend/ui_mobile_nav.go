@@ -173,7 +173,7 @@ func (u *shellUI) openMobileMenuCategory(index int) {
 	u.commandButtons = make(map[string]*widget.Button)
 
 	body := u.mobileDrawerBody()
-	for _, command := range u.owner.menus[index].Commands {
+	for _, command := range u.owner.menus[index].visibleCommands(u.owner) {
 		body.AddChild(u.mobileCommandButton(mobileMenuCommand(u.owner, command, false)))
 	}
 	u.showMobileDrawer(u.owner.tr(u.owner.menus[index].Label), true, body)

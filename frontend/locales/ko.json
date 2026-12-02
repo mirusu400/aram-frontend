@@ -135,6 +135,8 @@
   "Frame Advance": "한 프레임 진행",
   "Stop": "중지",
   "Reset": "초기화",
+  "Restart with empty SIM slot": "빈 SIM 슬롯으로 재시작",
+  "Restart with offline test SIM": "오프라인 테스트 SIM으로 재시작",
   "Fast Forward": "빨리 감기",
   "Load State": "상태 불러오기",
   "Save State": "상태 저장",

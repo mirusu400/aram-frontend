@@ -392,7 +392,7 @@ func (u *shellUI) openMenu(index int) {
 	u.syncMenuButtonStyles(index)
 
 	design := u.design
-	commands := u.owner.menus[index].Commands
+	commands := u.owner.menus[index].visibleCommands(u.owner)
 	itemHeight := design.Components.CommandButton.MinHeight + design.Space.XS
 	u.commandButtons = make(map[string]*widget.Button)
 	newCommandButton := func(command Command, width int) *widget.Button {

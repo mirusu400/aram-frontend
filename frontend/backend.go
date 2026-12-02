@@ -335,6 +335,13 @@ type FirmwareBackend interface {
 	SupportsFirmware() bool
 }
 
+// OfflineSIMBackend exposes a handset's local test card. Changing the slot
+// cold-boots the current firmware and preserves its writable flash.
+type OfflineSIMBackend interface {
+	OfflineSIM() (inserted bool, supported bool)
+	RestartWithOfflineSIM(context.Context, bool) error
+}
+
 // IconBackend extracts a per-title application icon as PNG bytes for a package
 // path, so the launcher can show real handset icons. It is path-keyed and does
 // not require the title to be open. A backend that cannot supply icons (or a
