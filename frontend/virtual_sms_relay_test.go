@@ -15,6 +15,36 @@ type relayTestBackend struct {
 	receive           func() (bool, error)
 }
 
+type numberedHandsetBackend struct {
+	NullBackend
+	number string
+}
+
+func (b *numberedHandsetBackend) VirtualHandsetNumber() string { return b.number }
+
+func TestVirtualNumberBeforeOpeningTitle(t *testing.T) {
+	b := &numberedHandsetBackend{}
+	s := &Shell{backend: b, menus: defaultMenus()}
+	cmd, ok := s.findCommand("tools.handset_number")
+	if !ok || cmd.IsEnabled(s) {
+		t.Fatal("Tools should offer a number only when assigned")
+	}
+	b.number = "09900123456"
+	if !cmd.IsEnabled(s) {
+		t.Fatal("assigned handset number requires no loaded title")
+	}
+	s.dispatchCommand(cmd.ID)
+	if s.panel == nil || !slices.Equal(s.panelLines(), []string{b.number}) || len(s.panel.Fields) != 0 {
+		t.Fatal("assigned digits missing from read-only number panel")
+	}
+	for lang, want := range map[Language]string{LanguageEnglish: "My Virtual Number", LanguageKorean: "내 가상 단말 번호"} {
+		s.settings.Language = string(lang)
+		if cmd.DisplayLabel(s) != want || s.tr(s.panel.Title) != want {
+			t.Fatalf("wrong %s label for handset number", lang)
+		}
+	}
+}
+
 func (b *relayTestBackend) VirtualSMSRelayAvailable() bool         { return b.configured }
 func (b *relayTestBackend) SendVirtualSMS(seq uint64) error        { return b.send(seq) }
 func (b *relayTestBackend) ReceiveVirtualSMS() (bool, error)       { return b.receive() }

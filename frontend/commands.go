@@ -229,6 +229,11 @@ func defaultMenus() []Menu {
 		{
 			Label: "Tools",
 			Commands: []Command{
+				{ID: "tools.handset_number", Label: "My Virtual Number",
+					Visible: func(s *Shell) bool { return s.virtualHandsetNumber() != "" },
+					Action: func(s *Shell) {
+						s.panel = &Panel{Kind: "handset-number", Title: "My Virtual Number", Lines: []string{s.virtualHandsetNumber()}}
+					}},
 				{ID: "tools.receive_sms", Label: "Receive Virtual SMS...", Enabled: (*Shell).canReceiveSMS,
 					DisabledReason: "The running title must support incoming SMS", Action: (*Shell).openSMSPanel},
 				{ID: "tools.receive_network_sms", Label: "Receive SMS from Virtual Network", Visible: (*Shell).hasSMSRelay,

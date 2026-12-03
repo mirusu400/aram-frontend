@@ -21,6 +21,19 @@ type VirtualSMSRelayBackend interface {
 	ReceiveVirtualSMS() (bool, error)
 }
 
+// VirtualHandsetNumberBackend reports the virtual handset's assigned number
+// from local configuration. An empty string means no number is available.
+type VirtualHandsetNumberBackend interface {
+	VirtualHandsetNumber() string
+}
+
+func (s *Shell) virtualHandsetNumber() string {
+	if handset, ok := s.backend.(VirtualHandsetNumberBackend); ok {
+		return handset.VirtualHandsetNumber()
+	}
+	return ""
+}
+
 type smsRelayResult struct {
 	generation uint64
 	sequence   uint64 // An outgoing request's token. Zero identifies a receive.
