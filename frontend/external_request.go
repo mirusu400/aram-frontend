@@ -28,6 +28,11 @@ func (s *Shell) syncExternalRequests() {
 		// handler. Re-present the same request instead of leaving it hidden.
 		if s.panel == nil && !s.dialogOpen {
 			s.panel = externalRequestPanel(s, pending.request, pending.failure)
+		} else if pending.request.Kind == ExternalRequestSMS && s.panel != nil && s.panel.Kind == externalRequestPanelKind {
+			hasAction := len(s.panel.Actions) != 0
+			if hasAction != s.hasSMSRelay() || hasAction && s.panel.Actions[0].Enabled != (s.smsRelayResults == nil) {
+				s.panel = externalRequestPanel(s, pending.request, pending.failure)
+			}
 		}
 		return
 	}
@@ -158,11 +163,22 @@ func externalRequestPanel(s *Shell, request ExternalRequest, failure string) *Pa
 		panel.Lines = []string{
 			"The game requested an SMS action.",
 			s.trf("Target: %s", request.Target),
-			"SMS actions are not available from ARAM yet.",
+		}
+		if s.hasSMSRelay() {
+			panel.Actions = []ToolAction{{ID: "send-sms", Label: "Send Virtual SMS", Enabled: s.smsRelayResults == nil}}
+		} else {
+			panel.Lines = append(panel.Lines, "A virtual SMS server is not configured.")
+		}
+		if pending := s.pendingExternalRequest; pending != nil {
+			panel.Busy = pending.sendingSMS
 		}
 	}
 	if failure != "" {
-		panel.Lines = append(panel.Lines, "", s.tr("The link could not be opened:"), failure)
+		if request.Kind == ExternalRequestSMS {
+			panel.Lines = append(panel.Lines, s.trf("Could not send virtual SMS: %s", failure))
+		} else {
+			panel.Lines = append(panel.Lines, "", s.tr("The link could not be opened:"), failure)
+		}
 	}
 	return panel
 }
@@ -179,7 +195,17 @@ func (s *Shell) executeExternalRequestAction(action string) {
 		return
 	}
 	request := pending.request
+	if pending.sendingSMS {
+		return
+	}
 	switch action {
+	case "send-sms":
+		if request.Kind == ExternalRequestSMS && s.hasSMSRelay() && s.smsRelayResults == nil && !s.loading {
+			pending.sendingSMS = true
+			pending.failure = ""
+			s.startSMSRelay(request.Sequence)
+			s.panel = externalRequestPanel(s, request, "")
+		}
 	case "ignore":
 		backend.ClearExternalRequests(request.Sequence)
 		s.resetExternalRequestPrompt()

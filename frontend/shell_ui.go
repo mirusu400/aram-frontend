@@ -248,6 +248,14 @@ func (u *shellUI) sync(shell *Shell) {
 		} else {
 			u.openMenu(shell.activeMenu)
 		}
+	} else if u.menuWindow != nil && u.menuIndex >= 0 && u.menuIndex < len(shell.menus) {
+		for _, command := range shell.menus[u.menuIndex].Commands {
+			_, shown := u.commandButtons[command.ID]
+			if command.Visible != nil && command.Visible(shell) != shown {
+				u.openMenu(u.menuIndex)
+				break
+			}
+		}
 	}
 	for id, button := range u.commandButtons {
 		if command, found := shell.findCommand(id); found {

@@ -12,6 +12,91 @@ type SMSMessageBackend interface {
 	ReceiveTextSMS(sender, body string) error
 }
 
+// VirtualSMSRelayBackend exchanges messages with the configured virtual handset
+// network. Availability is a local configuration check. Send acknowledges the
+// specified head of the external-request queue after the server accepts it.
+type VirtualSMSRelayBackend interface {
+	VirtualSMSRelayAvailable() bool
+	SendVirtualSMS(sequence uint64) error
+	ReceiveVirtualSMS() (bool, error)
+}
+
+type smsRelayResult struct {
+	generation uint64
+	sequence   uint64 // An outgoing request's token. Zero identifies a receive.
+	delivered  bool
+	err        error
+}
+
+func (s *Shell) hasSMSRelay() bool {
+	relay, ok := s.backend.(VirtualSMSRelayBackend)
+	return ok && relay.VirtualSMSRelayAvailable()
+}
+
+func (s *Shell) canReceiveNetworkSMS() bool {
+	inbox, ok := s.backend.(SMSMessageBackend)
+	return s.input != nil && !s.loading && s.smsRelayResults == nil && ok && inbox.AcceptsSMSMessage()
+}
+
+func (s *Shell) receiveNetworkSMS() {
+	if s.hasSMSRelay() && s.canReceiveNetworkSMS() {
+		s.startSMSRelay(0)
+	}
+}
+
+func (s *Shell) startSMSRelay(sequence uint64) {
+	relay := s.backend.(VirtualSMSRelayBackend)
+	results := make(chan smsRelayResult, 1)
+	s.smsRelayResults = results
+	result := smsRelayResult{generation: s.frameGeneration, sequence: sequence}
+	if sequence == 0 {
+		s.setStatus(s.tr("Checking virtual SMS inbox..."))
+	} else {
+		s.setStatus(s.tr("Sending virtual SMS..."))
+	}
+	go func() {
+		if sequence == 0 {
+			result.delivered, result.err = relay.ReceiveVirtualSMS()
+		} else {
+			result.err = relay.SendVirtualSMS(sequence)
+		}
+		results <- result
+	}()
+}
+
+func (s *Shell) finishSMSRelay(result smsRelayResult) {
+	s.smsRelayResults = nil
+	if s.frameGeneration != result.generation {
+		return
+	}
+	if result.sequence != 0 {
+		pending := s.pendingExternalRequest
+		if pending == nil || pending.request.Sequence != result.sequence || pending.generation != result.generation {
+			return
+		}
+		pending.sendingSMS = false
+		if result.err != nil {
+			pending.failure = result.err.Error()
+			if s.panel != nil && s.panel.Kind == externalRequestPanelKind {
+				s.panel = externalRequestPanel(s, pending.request, pending.failure)
+			}
+			s.setStatus(s.trf("Could not send virtual SMS: %s", pending.failure))
+			return
+		}
+		s.resetExternalRequestPrompt()
+		s.setStatus(s.tr("Virtual SMS sent"))
+		return
+	}
+	switch {
+	case result.err != nil:
+		s.setStatus(s.trf("Could not receive virtual SMS: %s", result.err.Error()))
+	case result.delivered:
+		s.setStatus(s.tr("Virtual SMS delivered"))
+	default:
+		s.setStatus(s.tr("No virtual SMS waiting"))
+	}
+}
+
 type SMSNotificationBackend interface {
 	HostEventReceiver
 	AcceptsSMSNotification() bool

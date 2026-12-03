@@ -10,6 +10,8 @@ import (
 func (s *Shell) consumeResults() {
 	for {
 		select {
+		case result := <-s.smsRelayResults:
+			s.finishSMSRelay(result)
 		case request := <-s.externalOpen:
 			s.openRequest(request)
 		case message := <-s.externalOpenStatus:

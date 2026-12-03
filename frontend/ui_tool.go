@@ -295,6 +295,9 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 			Bottom: design.Space.M,
 		},
 	}
+	if panel.Kind == externalRequestPanelKind {
+		closeButton.GetWidget().Disabled = panel.Busy
+	}
 	contents.AddChild(closeButton)
 
 	titleBar := widget.NewContainer(
