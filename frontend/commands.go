@@ -234,6 +234,9 @@ func defaultMenus() []Menu {
 					Action: func(s *Shell) {
 						s.panel = &Panel{Kind: "handset-number", Title: "My Virtual Number", Lines: []string{s.virtualHandsetNumber()}}
 					}},
+				{ID: "tools.handset_profiles", Label: "Handset Profiles", Visible: (*Shell).hasHandsetProfiles,
+					Enabled: (*Shell).canChangeHandsetProfile, DisabledReason: "Close the game to change handset profiles",
+					Action: (*Shell).openHandsetProfiles},
 				{ID: "tools.receive_sms", Label: "Receive Virtual SMS...", Enabled: (*Shell).canReceiveSMS,
 					DisabledReason: "The running title must support incoming SMS", Action: (*Shell).openSMSPanel},
 				{ID: "tools.receive_network_sms", Label: "Receive SMS from Virtual Network", Visible: (*Shell).hasSMSRelay,

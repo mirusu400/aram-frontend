@@ -191,6 +191,10 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 		fieldsParent.AddChild(fieldBlock)
 	}
 
+	actionBottom := design.Space.M
+	if panel.Kind == handsetProfilesPanelKind && len(panel.Actions) > 1 && u.viewportWidth < design.px(420) {
+		actionBottom += design.Components.PrimaryButton.MinHeight + design.Space.S
+	}
 	actionRow := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
 			widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
@@ -201,7 +205,7 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 			VerticalPosition:   widget.AnchorLayoutPositionEnd,
 			Padding: &widget.Insets{
 				Left:   design.Space.XL,
-				Bottom: design.Space.M,
+				Bottom: actionBottom,
 			},
 		})),
 	)
@@ -223,6 +227,8 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 					shell.executeIssueReportAction(action.ID, panel.FieldValues)
 				} else if panel.Kind == smsPanelKind {
 					shell.deliverPanelSMS(panel)
+				} else if panel.Kind == handsetProfilesPanelKind {
+					shell.selectHandsetProfile(panel, action.ID)
 				} else if panel.Kind == externalRequestPanelKind {
 					shell.executeExternalRequestAction(action.ID)
 				} else {
