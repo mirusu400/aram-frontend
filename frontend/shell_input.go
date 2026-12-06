@@ -3,6 +3,7 @@ package frontend
 import (
 	"image"
 	"math"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -279,7 +280,7 @@ func (s *Shell) onScreenControlsHidden() bool {
 	}
 	if s.showHomeSurface() {
 		width, height := s.viewportSize()
-		if width > height {
+		if width > height || runtime.GOOS == "js" {
 			return true
 		}
 		// Leave the space above the system IME to the filtered game list.

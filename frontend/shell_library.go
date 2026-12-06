@@ -245,7 +245,16 @@ func (s *Shell) toggleFavoritePath(path string) {
 	if starred {
 		s.setStatus(s.tr("Added to favorites"))
 	} else {
+		if store, ok := s.picker.(recentInputStore); ok {
+			s.forgetUnusedInput(store, path)
+		}
 		s.setStatus(s.tr("Removed from favorites"))
+	}
+}
+
+func (s *Shell) forgetUnusedInput(store recentInputStore, path string) {
+	if !recentContainsPath(s.settings.RecentFiles, path) && !s.settings.isFavorite(path) {
+		go store.forgetRecentInput(path)
 	}
 }
 

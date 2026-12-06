@@ -82,7 +82,7 @@ func TestToggleShowControlsWithPadFlips(t *testing.T) {
 // before the option existed must inherit the platform default, while an
 // explicit choice must still survive serialization and loading.
 func TestTouchControlsOverlayDefaultMatchesPlatformAndPersists(t *testing.T) {
-	wantDefault := runtime.GOOS != "android"
+	wantDefault := runtime.GOOS != "android" && runtime.GOOS != "js"
 	if got := defaultSettings().TouchControlsOverlay; got != wantDefault {
 		t.Fatalf("touch controls overlay default on %s = %t, want %t", runtime.GOOS, got, wantDefault)
 	}

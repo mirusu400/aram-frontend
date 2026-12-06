@@ -22,9 +22,10 @@ const (
 )
 
 type backendResult struct {
-	request OpenRequest
-	info    InputInfo
-	err     error
+	request  OpenRequest
+	info     InputInfo
+	err      error
+	cacheErr error
 }
 
 type commandResult struct {

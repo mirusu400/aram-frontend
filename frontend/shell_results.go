@@ -214,8 +214,19 @@ func (s *Shell) consumeBackendResult(result backendResult) {
 		s.selectedPath = result.request.Path
 		s.lastOpenRequest = result.request
 		if result.request.Path != "" && !result.request.Temporary {
+			previous := s.settings.RecentFiles
 			s.settings.addRecent(result.request.Path, result.info.DisplayName, result.info.SHA256, result.request.Firmware)
-			_ = s.settings.save()
+			if err := s.settings.save(); err == nil {
+				if store, ok := s.picker.(recentInputStore); ok {
+					for _, entry := range previous {
+						s.forgetUnusedInput(store, entry.Path)
+					}
+				}
+			} else if store, ok := s.picker.(recentInputStore); ok {
+				s.settings.RecentFiles = previous
+				s.forgetUnusedInput(store, result.request.Path)
+				result.cacheErr = err
+			}
 		}
 	}
 	if result.err != nil {
@@ -253,6 +264,11 @@ func (s *Shell) consumeBackendResult(result backendResult) {
 		emptyFallback(result.info.ProfileID, s.tr("auto")),
 	))
 	setPlatformWindowTitle("ARAM - " + result.info.DisplayName)
+	if result.cacheErr != nil {
+		s.stateNotice = s.tr("Could not save the recent file.")
+		s.stateNoticeUntil = s.now().Add(6 * time.Second)
+		s.setStatus(s.stateNotice)
+	}
 
 	backendState := s.backend.State()
 	s.finishAudioDiscontinuity(backendState)

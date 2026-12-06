@@ -212,6 +212,7 @@ type Settings struct {
 	ShowVirtualKeypad    bool                         `json:"show_virtual_keypad"`
 	ShowControlsWithPad  bool                         `json:"show_controls_with_pad"`
 	TouchControlsOverlay bool                         `json:"touch_controls_overlay"`
+	WebTouchDefaultsSet  bool                         `json:"web_touch_layout_initialized,omitempty"`
 	TouchDpadCircular    bool                         `json:"touch_dpad_circular"`
 	VibrationEnabled     bool                         `json:"vibration_enabled"`
 	TouchControlScale    int                          `json:"touch_control_scale,omitempty"`
@@ -350,7 +351,7 @@ func defaultSettings() Settings {
 		ShowVirtualKeypad:     true,
 		UpdateChannel:         string(updateChannelStable),
 		VibrationEnabled:      true,
-		TouchControlsOverlay:  runtime.GOOS != "android",
+		TouchControlsOverlay:  runtime.GOOS != "android" && runtime.GOOS != "js",
 		TouchDpadCircular:     false,
 		CPUProfile:            defaultCPUProfilingEnabled(),
 		DisplaySync:           true,
@@ -363,13 +364,18 @@ func loadSettings() Settings {
 	// readSettingsBlob is the platform storage seam: a settings.json file on
 	// hosts with a filesystem, browser localStorage on the web/wasm build.
 	data, err := readSettingsBlob()
-	if err != nil || json.Unmarshal(data, &settings) != nil {
-		return settings
+	if err == nil && json.Unmarshal(data, &settings) == nil {
+		if len(settings.RecentFiles) > recentFileLimit {
+			settings.RecentFiles = settings.RecentFiles[:recentFileLimit]
+		}
+		settings.normalize()
 	}
-	if len(settings.RecentFiles) > recentFileLimit {
-		settings.RecentFiles = settings.RecentFiles[:recentFileLimit]
+	if runtime.GOOS == "js" && !settings.WebTouchDefaultsSet {
+		// The desktop-only web UI saved overlay=true but never offered a
+		// control for changing it. Start existing browsers on the docked layout.
+		settings.TouchControlsOverlay = false
+		settings.WebTouchDefaultsSet = true
 	}
-	settings.normalize()
 	return settings
 }
 

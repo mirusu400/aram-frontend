@@ -26,6 +26,14 @@ type pickerResult struct {
 	err       error
 }
 
+// Browser picks have no filesystem path. A browser picker can retain the
+// bytes for the same Recent and Favorites actions that reopen native paths.
+type recentInputStore interface {
+	loadRecentInput(path string) ([]byte, error)
+	storeRecentInput(name string, data []byte) (string, error)
+	forgetRecentInput(path string)
+}
+
 func (s *Shell) consumePickerResult(result pickerResult) {
 	s.dialogOpen = false
 	if result.err != nil {
@@ -187,13 +195,27 @@ func (s *Shell) openRequest(request OpenRequest) {
 			info InputInfo
 			err  error
 		)
+		store, _ := s.picker.(recentInputStore)
+		if store != nil && request.Path != "" && len(request.Data) == 0 {
+			request.Data, err = store.loadRecentInput(request.Path)
+			if err != nil {
+				s.backendResults <- backendResult{request: request, err: err}
+				return
+			}
+			// The backend uses the original extension to identify the package.
+			request.DisplayName = filepath.Base(request.Path)
+		}
 		if backend, ok := s.backend.(OpenProgressBackend); ok {
 			info, err = backend.OpenWithProgress(context.Background(), request, progress)
 		} else {
 			progress(OpenStageLoading)
 			info, err = s.backend.Open(context.Background(), request)
 		}
-		s.backendResults <- backendResult{request: request, info: info, err: err}
+		var cacheErr error
+		if store != nil && err == nil && request.Path == "" && len(request.Data) > 0 {
+			request.Path, cacheErr = store.storeRecentInput(displayName(request), request.Data)
+		}
+		s.backendResults <- backendResult{request: request, info: info, err: err, cacheErr: cacheErr}
 	}()
 }
 
