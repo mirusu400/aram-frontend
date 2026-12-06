@@ -37,7 +37,7 @@ func experimentSettingsRowModels(shell *Shell) []settingsRowModel {
 		},
 		{
 			label:       "Widescreen",
-			description: "Widen the guest screen. A camera-scrolled title (some RPGs) shows more of the world; other titles leave margins or misplace fixed art. Tuned for 320-tall titles. Takes effect the next time a title is opened.",
+			description: "Widen the guest screen to a shape measured from each title's own height. A camera-scrolled title (some RPGs) shows more of the world; other titles leave margins or misplace fixed art. Takes effect the next time a title is opened.",
 			dropdown: &settingsDropdownModel{
 				count: len(widescreenChoices()),
 				label: func(i int) string {
@@ -53,7 +53,7 @@ func experimentSettingsRowModels(shell *Shell) []settingsRowModel {
 				apply: func(i int) {
 					choices := widescreenChoices()
 					if i >= 0 && i < len(choices) {
-						shell.setGuestWidthOverride(choices[i])
+						shell.setGuestAspect(choices[i])
 					}
 				},
 			},

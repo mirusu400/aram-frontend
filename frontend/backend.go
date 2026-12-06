@@ -470,13 +470,18 @@ type ClockBackend interface {
 }
 
 // DisplaySettings overrides the guest framebuffer geometry the backend hands to
-// a title. A zero Width and Height keep the device-native size. This is an
-// experimental control: only a title that lays its scene out from the
-// runtime-reported screen size (camera-scrolled titles) fills the extra area;
-// others letterbox or leave margins.
+// a title. A zero Width and Height keep the device-native size. AspectX and
+// AspectY instead widen each title from its own native height to that shape
+// (16 and 9 turn a 240x320 title into 568x320 and a 176x220 one into 392x220);
+// zero keeps the native width. Height never changes, and the wider of the two
+// requests wins. This is an experimental control: only a title that lays its
+// scene out from the runtime-reported screen size (camera-scrolled titles)
+// fills the extra area; others letterbox or leave margins.
 type DisplaySettings struct {
-	Width  int
-	Height int
+	Width   int
+	Height  int
+	AspectX int
+	AspectY int
 }
 
 // DisplayConfigurator is implemented by backends that can override the guest

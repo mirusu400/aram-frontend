@@ -194,8 +194,12 @@ type Settings struct {
 	// VsyncDisabled lets the host draw as fast as it can instead of waiting
 	// for the display, trading tearing and power for lower input latency.
 	VsyncDisabled bool `json:"vsync_disabled"`
-	// GuestWidthOverride widens the guest framebuffer (experimental widescreen).
-	// Zero keeps the device-native width. Height stays native.
+	// GuestAspect widens the guest framebuffer to a screen shape such as "16:9"
+	// measured from each title's own height (experimental widescreen). Empty
+	// keeps the device-native width. Height stays native.
+	GuestAspect string `json:"guest_aspect,omitempty"`
+	// GuestWidthOverride is the earlier fixed-pixel widescreen setting. It is
+	// only read, to carry an old choice over to GuestAspect.
 	GuestWidthOverride   int                          `json:"guest_width_override,omitempty"`
 	KeyboardBindings     map[string]string            `json:"keyboard_bindings,omitempty"`
 	GamepadEnabled       bool                         `json:"gamepad_enabled"`
@@ -416,6 +420,7 @@ func (s *Settings) normalize() {
 			}
 		}
 	}
+	s.normalizeGuestAspect()
 	if s.StateSlot < 0 || s.StateSlot > 9 {
 		s.StateSlot = 0
 	}
