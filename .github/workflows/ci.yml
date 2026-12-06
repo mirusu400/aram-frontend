@@ -190,12 +190,52 @@ jobs:
             -ldflags="-s -w -X=github.com/mirusu400/aram-frontend/frontend.BuildVersion=${ARAM_BUILD_VERSION} -X=github.com/mirusu400/aram-frontend/frontend.BuildTimestamp=${ARAM_BUILD_TIMESTAMP}" \
             -o build/ARAM.xcframework \
             ./mobile
+  web:
+    name: Web (js/wasm in headless Chrome)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          # Go 1.26.0 crashes in the wasm garbage collector. Use the patch
+          # release the integrated web build (aram-emu build.yml) uses.
+          go-version: 1.26.9
+          cache-dependency-path: go.sum
+      - name: Install the browser test runner
+        run: |
+          go install github.com/agnivade/wasmbrowsertest@v0.11.0
+          go install github.com/agnivade/wasmbrowsertest/cmd/cleanenv@v0.11.0
+      - name: Vet WebAssembly build
+        env:
+          GOOS: js
+          GOARCH: wasm
+        run: go vet ./frontend/
+      - name: Test browser code in headless Chrome
+        env:
+          GOOS: js
+          GOARCH: wasm
+        shell: bash
+        run: |
+          # The package's other tests need a filesystem, which js/wasm does
+          # not have, so run the tests declared in js && wasm files.
+          tests="$(grep -l '^//go:build js && wasm' frontend/*_test.go |
+            xargs grep -ho '^func Test[A-Za-z0-9_]*' |
+            sed 's/^func //' | paste -sd'|')"
+          test -n "${tests}"
+          bin="$(go env GOPATH)/bin"
+          # Go's wasm runtime caps the size of arguments plus environment,
+          # so drop the runner's own variables before the test binary starts.
+          "${bin}/cleanenv" -remove-prefix GITHUB_ -remove-prefix RUNNER_ -- \
+            go test -count=1 -exec="${bin}/wasmbrowsertest" \
+            -run "^(${tests})$" -v ./frontend/
+
   publish-nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
       - desktop
       - android-binding
       - ios-binding
+      - web
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -293,6 +333,7 @@ jobs:
       - desktop
       - android-binding
       - ios-binding
+      - web
     runs-on: ubuntu-latest
     permissions:
       actions: write
