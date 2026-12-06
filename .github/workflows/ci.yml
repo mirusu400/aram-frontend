@@ -210,6 +210,11 @@ jobs:
           GOOS: js
           GOARCH: wasm
         run: go vet ./frontend/
+      - name: Let Chrome start its sandbox
+        # Ubuntu 24.04 restricts unprivileged user namespaces with AppArmor,
+        # so Chrome aborts with "No usable sandbox!". Lift the restriction
+        # on this throwaway runner instead of disabling Chrome's sandbox.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Test browser code in headless Chrome
         env:
           GOOS: js
