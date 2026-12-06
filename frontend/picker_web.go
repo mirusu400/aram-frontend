@@ -29,7 +29,8 @@ type webInputSink func(name string, data []byte, firmware bool)
 
 var webBridge struct {
 	sync.RWMutex
-	sink webInputSink
+	sink      webInputSink
+	translate func(string) string
 }
 
 func setWebInputSink(sink webInputSink) {
@@ -116,33 +117,16 @@ func (webPicker) ChooseRecent([]string) (string, error) {
 // first chosen File into a Go byte slice and delivers it to the sink. It
 // returns ErrPickerDeferred so the shell shows its waiting state until the
 // asynchronous read completes. ErrPickerUnavailable is returned when no DOM is
-// present (e.g. a non-browser wasm host).
+// present (e.g. a non-browser wasm host). See picker_web_open.go for how the
+// dialog is opened from the Ebitengine frame loop.
 func requestWebFile(firmware bool, patterns []string) error {
-	doc := js.Global().Get("document")
-	if !doc.Truthy() {
-		return ErrPickerUnavailable
-	}
-	input := doc.Call("createElement", "input")
-	input.Set("type", "file")
-	input.Set("accept", acceptAttribute(patterns))
-
-	var onChange js.Func
-	onChange = js.FuncOf(func(this js.Value, args []js.Value) any {
-		defer onChange.Release()
-		files := input.Get("files")
-		if !files.Truthy() || files.Get("length").Int() == 0 {
-			return nil
-		}
-		file := files.Index(0)
-		name := file.Get("name").String()
-		readBrowserFile(file, func(data []byte) {
-			deliverWebInput(name, data, firmware)
-		})
-		return nil
-	})
-	input.Call("addEventListener", "change", onChange)
-	input.Call("click")
-	return ErrPickerDeferred
+	appleTouch := currentWebAppleTouchHost()
+	return openWebFileRequest(
+		js.Global().Get("document"),
+		webFileAccept(patterns, appleTouch),
+		appleTouch,
+		firmware,
+	)
 }
 
 // readBrowserFile reads a browser File's bytes via its arrayBuffer() promise
@@ -166,23 +150,8 @@ func readBrowserFile(file js.Value, done func([]byte)) {
 	onReject = js.FuncOf(func(this js.Value, args []js.Value) any {
 		defer onResolve.Release()
 		defer onReject.Release()
+		js.Global().Get("console").Call("error", "ARAM could not read the selected file")
 		return nil
 	})
 	promise.Call("then", onResolve).Call("catch", onReject)
-}
-
-// acceptAttribute turns glob patterns like "*.dat" into an <input accept>
-// value like ".dat,.jar,.zip".
-func acceptAttribute(patterns []string) string {
-	exts := make([]string, 0, len(patterns))
-	seen := make(map[string]bool, len(patterns))
-	for _, pattern := range patterns {
-		ext := strings.ToLower(strings.TrimPrefix(pattern, "*"))
-		if ext == "" || seen[ext] {
-			continue
-		}
-		seen[ext] = true
-		exts = append(exts, ext)
-	}
-	return strings.Join(exts, ",")
 }

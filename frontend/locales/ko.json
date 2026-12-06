@@ -600,6 +600,8 @@
   "Waiting for file selection...": "파일 선택 대기 중...",
   "Waiting for firmware directory selection...": "펌웨어 폴더 선택 대기 중...",
   "Waiting for the native document picker...": "기본 문서 선택기 대기 중...",
+  "Choose file": "파일 선택",
+  "The browser needs another tap to open the file picker.": "파일 선택 창을 열려면 한 번 더 탭해 주세요.",
   "Welcome deferred - update channel setup will return next launch": "시작 설정을 미뤘습니다. 다음 실행 때 업데이트 채널 설정이 다시 표시됩니다",
   "Welcome settings: ": "시작 설정: ",
   "Welcome to ARAM": "ARAM에 오신 것을 환영합니다",

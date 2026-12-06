@@ -600,6 +600,8 @@
   "Waiting for file selection...": "Waiting for file selection...",
   "Waiting for firmware directory selection...": "Waiting for firmware directory selection...",
   "Waiting for the native document picker...": "Waiting for the native document picker...",
+  "Choose file": "Choose file",
+  "The browser needs another tap to open the file picker.": "The browser needs another tap to open the file picker.",
   "Welcome deferred - update channel setup will return next launch": "Welcome deferred - update channel setup will return next launch",
   "Welcome settings: ": "Welcome settings: ",
   "Welcome to ARAM": "Welcome to ARAM",
