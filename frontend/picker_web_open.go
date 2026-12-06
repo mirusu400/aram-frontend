@@ -9,22 +9,18 @@ import (
 
 // Opening the browser file dialog from Ebitengine.
 //
-// A browser opens a file dialog only in response to a user action. Ebitengine
-// records a tap or click in its DOM event handler, and the shell acts on it
-// later, in the next requestAnimationFrame tick, from a goroutine. By then the
-// event handler has returned. Chrome and Firefox still allow input.click(),
-// because they gate the dialog on the page's transient activation, which lasts
-// several seconds after the tap. WebKit, which every iPhone and iPad browser
-// uses, gated input.click() on the event handler's own gesture token until
-// late 2026 (WebKit commit 325539@main), so the shipping iOS browsers ignored
-// the call without an error: tapping "Open game file" did nothing.
+// The shell asks for a file from a requestAnimationFrame tick, after the tap's
+// event handler has returned (see web_tap_prompt.go). Chrome and Firefox
+// still allow input.click(), because they gate the dialog on the page's
+// transient activation, which lasts several seconds after the tap. WebKit
+// gated input.click() on the event handler's own gesture token until late
+// 2026 (WebKit commit 325539@main), so the shipping iOS browsers ignored the
+// call without an error: tapping "Open game file" did nothing.
 //
 // input.showPicker() has gated on transient activation in WebKit since it was
 // added in 2022, and throws NotAllowedError when no activation is left, so it
 // is tried first. When the browser still refuses, or has no showPicker on
-// iOS, ARAM shows a small HTML prompt whose button is the file input itself.
-// The user's tap on that button lands on the input directly, so the browser
-// opens its dialog without any script call.
+// iOS, ARAM shows a tap prompt whose button is the file input itself.
 
 // webPickerOpen says how a file input was handed to the browser.
 type webPickerOpen uint8
@@ -41,21 +37,11 @@ const (
 const (
 	webFileInputHiddenStyle = "position:fixed;left:-10000px;top:0;width:1px;height:1px;" +
 		"opacity:0;pointer-events:none"
-	webFilePromptOverlayStyle = "position:fixed;inset:0;z-index:2147483647;display:flex;" +
-		"align-items:center;justify-content:center;padding:24px;box-sizing:border-box;" +
-		"background:rgba(0,0,0,.55);font:16px/1.45 system-ui,-apple-system,sans-serif"
-	webFilePromptCardStyle = "max-width:340px;padding:20px;border-radius:14px;" +
-		"background:Canvas;color:CanvasText;text-align:center;word-break:keep-all;" +
-		"box-shadow:0 8px 32px rgba(0,0,0,.35)"
-	webFilePromptMessageStyle = "margin:0 0 16px"
-	webFilePromptChooseStyle  = "position:relative;overflow:hidden;margin:0 0 10px;" +
-		"padding:12px 18px;border-radius:10px;background:#4c5bd4;color:#fff;font-weight:600"
+	webFilePromptChooseStyle = "position:relative;overflow:hidden;" + webTapPromptActionStyle
 	// The input covers the whole choose button, so a tap anywhere on the
 	// button is a tap on the input, and the browser treats it as one.
 	webFilePromptInputStyle = "position:absolute;inset:0;width:100%;height:100%;margin:0;" +
 		"opacity:0;cursor:pointer;font-size:100px"
-	webFilePromptCancelStyle = "width:100%;padding:10px 18px;border-radius:10px;" +
-		"border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;font:inherit"
 )
 
 // webFileSession owns one transient <input type="file"> from the request to
@@ -64,14 +50,8 @@ type webFileSession struct {
 	input     js.Value
 	prompt    js.Value
 	firmware  bool
-	listeners []webDOMListener
+	listeners webDOMListeners
 	closed    bool
-}
-
-type webDOMListener struct {
-	target js.Value
-	event  string
-	fn     js.Func
 }
 
 var activeWebFileSession struct {
@@ -133,8 +113,8 @@ func newWebFileSession(doc, body js.Value, accept string, firmware bool) *webFil
 	// detached file input, and the prompt reuses the same element.
 	body.Call("appendChild", input)
 	session.input = input
-	session.listen(input, "change", session.choose)
-	session.listen(input, "cancel", session.close)
+	session.listeners.listen(input, "change", session.choose)
+	session.listeners.listen(input, "cancel", session.close)
 
 	activeWebFileSession.Lock()
 	previous := activeWebFileSession.session
@@ -188,22 +168,10 @@ func callWebMethod(target js.Value, method string) (exception string, ok bool) {
 	return "", true
 }
 
-// showTapPrompt shows a modal whose button is the file input itself.
+// showTapPrompt shows a tap prompt whose button is the file input itself.
 func (s *webFileSession) showTapPrompt(doc, body js.Value) {
-	create := func(tag, style string) js.Value {
-		element := doc.Call("createElement", tag)
-		setWebStyle(element, style)
-		return element
-	}
-	overlay := create("div", webFilePromptOverlayStyle)
-	overlay.Call("setAttribute", "role", "dialog")
-	overlay.Call("setAttribute", "aria-modal", "true")
-	card := create("div", webFilePromptCardStyle)
-
-	message := create("p", webFilePromptMessageStyle)
-	message.Set("textContent", webPickerText("The browser needs another tap to open the file picker."))
-
-	choose := create("div", webFilePromptChooseStyle)
+	choose := doc.Call("createElement", "div")
+	setWebStyle(choose, webFilePromptChooseStyle)
 	label := doc.Call("createElement", "span")
 	label.Set("textContent", webPickerText("Choose file"))
 	choose.Call("appendChild", label)
@@ -211,17 +179,10 @@ func (s *webFileSession) showTapPrompt(doc, body js.Value) {
 	s.input.Call("setAttribute", "aria-label", webPickerText("Choose file"))
 	choose.Call("appendChild", s.input) // moves the input out of its hidden spot
 
-	cancel := create("button", webFilePromptCancelStyle)
-	cancel.Set("type", "button")
-	cancel.Set("textContent", webPickerText("Cancel"))
-	s.listen(cancel, "click", s.close)
-
-	card.Call("appendChild", message)
-	card.Call("appendChild", choose)
-	card.Call("appendChild", cancel)
-	overlay.Call("appendChild", card)
-	body.Call("appendChild", overlay)
-	s.prompt = overlay
+	prompt := showWebTapPrompt(doc, body,
+		webPickerText("The browser needs another tap to open the file picker."), "", choose)
+	s.listeners.listen(prompt.cancel, "click", s.close)
+	s.prompt = prompt.overlay
 }
 
 // choose handles the input's change event: it reads the first chosen File and
@@ -246,11 +207,7 @@ func (s *webFileSession) close() {
 		return
 	}
 	s.closed = true
-	for _, listener := range s.listeners {
-		listener.target.Call("removeEventListener", listener.event, listener.fn)
-		listener.fn.Release()
-	}
-	s.listeners = nil
+	s.listeners.release()
 	removeWebElement(s.input)
 	removeWebElement(s.prompt)
 
@@ -259,44 +216,4 @@ func (s *webFileSession) close() {
 		activeWebFileSession.session = nil
 	}
 	activeWebFileSession.Unlock()
-}
-
-func (s *webFileSession) listen(target js.Value, event string, handle func()) {
-	fn := js.FuncOf(func(js.Value, []js.Value) any {
-		handle()
-		return nil
-	})
-	target.Call("addEventListener", event, fn)
-	s.listeners = append(s.listeners, webDOMListener{target: target, event: event, fn: fn})
-}
-
-func setWebStyle(element js.Value, css string) {
-	element.Get("style").Set("cssText", css)
-}
-
-func removeWebElement(element js.Value) {
-	if !element.Truthy() {
-		return
-	}
-	if parent := element.Get("parentNode"); parent.Truthy() {
-		parent.Call("removeChild", element)
-	}
-}
-
-// webPickerText translates prompt text with the shell's language. Run
-// registers the translator; without one the English catalog is used.
-func webPickerText(message string) string {
-	webBridge.RLock()
-	tr := webBridge.translate
-	webBridge.RUnlock()
-	if tr != nil {
-		return tr(message)
-	}
-	return translate(LanguageEnglish, message)
-}
-
-func setWebPickerTranslator(tr func(string) string) {
-	webBridge.Lock()
-	webBridge.translate = tr
-	webBridge.Unlock()
 }

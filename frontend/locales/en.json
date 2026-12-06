@@ -603,6 +603,8 @@
   "Waiting for the native document picker...": "Waiting for the native document picker...",
   "Choose file": "Choose file",
   "The browser needs another tap to open the file picker.": "The browser needs another tap to open the file picker.",
+  "Open link": "Open link",
+  "The browser needs another tap to open the link.": "The browser needs another tap to open the link.",
   "Welcome deferred - update channel setup will return next launch": "Welcome deferred - update channel setup will return next launch",
   "Welcome settings: ": "Welcome settings: ",
   "Welcome to ARAM": "Welcome to ARAM",
