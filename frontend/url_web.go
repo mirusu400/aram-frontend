@@ -119,6 +119,14 @@ func offerWebLinkTap(doc js.Value, rawURL string) bool {
 	return true
 }
 
+// platformURLAwaitsTap reports whether a blocked link is still waiting on its
+// tap prompt, so the shell does not claim the link has opened.
+func platformURLAwaitsTap() bool {
+	activeWebLinkSession.Lock()
+	defer activeWebLinkSession.Unlock()
+	return activeWebLinkSession.session != nil
+}
+
 func (s *webLinkSession) closeSoon() {
 	var later js.Func
 	later = js.FuncOf(func(js.Value, []js.Value) any {

@@ -249,9 +249,9 @@ func (s *Shell) showAbout() {
 }
 
 func (s *Shell) openDocumentation() {
-	if err := openPlatformURL("https://github.com/mirusu400/aram-emu/tree/main/docs"); err != nil {
+	if err := openExternalURL("https://github.com/mirusu400/aram-emu/tree/main/docs"); err != nil {
 		s.setStatus(s.tr("Documentation: ") + err.Error())
 		return
 	}
-	s.setStatus(s.tr("Opened ARAM documentation"))
+	s.setOpenedURLStatus(s.tr("Opened ARAM documentation"))
 }

@@ -230,7 +230,7 @@ func (s *Shell) executeExternalRequestAction(action string) {
 		}
 		backend.ClearExternalRequests(request.Sequence)
 		s.resetExternalRequestPrompt()
-		s.setStatus(s.tr("Opened external link"))
+		s.setOpenedURLStatus(s.tr("Opened external link"))
 	}
 }
 

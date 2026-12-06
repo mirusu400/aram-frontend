@@ -260,7 +260,7 @@ func (s *Shell) consumeUploadedIssueReport(result issueReportResult) {
 		s.setStatus(s.tr("Report history: ") + historyErr.Error())
 		return
 	}
-	s.setStatus(s.tr("Issue created and opened in GitHub"))
+	s.setOpenedURLStatus(s.tr("Issue created and opened in GitHub"))
 }
 
 func (s *Shell) consumeIssueReportFallback(result issueReportResult) {
@@ -337,7 +337,7 @@ func (s *Shell) consumeIssueReportFallback(result issueReportResult) {
 	case folderErr != nil:
 		s.setStatus(s.tr("Issue report folder: ") + folderErr.Error())
 	default:
-		s.setStatus(s.tr("Automatic upload failed; use the opened GitHub draft"))
+		s.setOpenedURLStatus(s.tr("Automatic upload failed; use the opened GitHub draft"))
 	}
 }
 
@@ -364,7 +364,7 @@ func (s *Shell) reopenPreparedIssueDraft() {
 		s.setStatus(s.tr("Issue draft: ") + err.Error())
 		return
 	}
-	s.setStatus(s.tr("Opened GitHub issue draft"))
+	s.setOpenedURLStatus(s.tr("Opened GitHub issue draft"))
 }
 
 func (s *Shell) openCreatedIssue() {
@@ -377,7 +377,7 @@ func (s *Shell) openCreatedIssue() {
 		s.setStatus(s.tr("GitHub issue: ") + err.Error())
 		return
 	}
-	s.setStatus(s.tr("Opened GitHub issue"))
+	s.setOpenedURLStatus(s.tr("Opened GitHub issue"))
 }
 
 func (s *Shell) addIssueComment(fields map[string]string) {

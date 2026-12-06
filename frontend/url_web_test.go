@@ -17,10 +17,16 @@ func TestWebURLPopupBlockOffersTapPrompt(t *testing.T) {
 	blockTestWindowOpen(t)
 	target := "https://example.invalid/issues/new?title=a%20b#body"
 
+	if platformURLAwaitsTap() {
+		t.Fatal("a link awaits a tap before any was opened")
+	}
 	if err := openPlatformURL(target); err != nil {
 		t.Fatalf("blocked popup with a tap prompt returned %v", err)
 	}
 	prompt := onlyWebTapPrompt(t)
+	if !platformURLAwaitsTap() {
+		t.Fatal("blocked link with a tap prompt does not report that it awaits a tap")
+	}
 	link := prompt.Call("querySelector", "a")
 	if !link.Truthy() {
 		t.Fatal("tap prompt has no link")
@@ -41,6 +47,9 @@ func TestWebURLPopupBlockOffersTapPrompt(t *testing.T) {
 	prompt.Call("querySelector", "button").Call("click")
 	if got := webTapPromptCount(); got != 0 {
 		t.Fatalf("Cancel left %d tap prompts", got)
+	}
+	if platformURLAwaitsTap() {
+		t.Fatal("canceled link still awaits a tap")
 	}
 }
 
@@ -63,6 +72,9 @@ func TestWebURLTapPromptClosesAfterTheLinkIsFollowed(t *testing.T) {
 			t.Fatal("tap prompt stayed after the link was followed")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	if platformURLAwaitsTap() {
+		t.Fatal("followed link still awaits a tap")
 	}
 }
 
