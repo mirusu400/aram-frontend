@@ -1,4 +1,8 @@
 {
+  "Game Rankings": "게임 랭킹",
+  "Loading rankings...": "랭킹을 불러오는 중…",
+  "Could not load rankings: %s": "랭킹을 불러오지 못했습니다: %s",
+  "Virtual network unavailable": "가상 네트워크를 사용할 수 없습니다",
   "Could not save the recent file.": "최근 파일을 저장할 수 없습니다.",
   "Open the original game file again. Its browser copy is unavailable.": "브라우저에 저장한 파일을 찾을 수 없습니다. 원본 게임 파일을 다시 열어 주세요.",
   "Handset Profiles": "단말 프로필",

@@ -63,7 +63,7 @@ type pendingExternalRequest struct {
 	request    ExternalRequest
 	generation uint64
 	failure    string
-	sendingSMS bool
+	busy       bool
 }
 
 type Shell struct {
@@ -191,6 +191,7 @@ type Shell struct {
 	faultPromptGeneration     uint64
 	pendingExternalRequest    *pendingExternalRequest
 	smsRelayResults           chan smsRelayResult
+	rankingResults            chan gameRankingResult
 	openGuestURL              func(string) error
 	frameWorkerOnce           sync.Once
 	frameAccumulator          time.Duration

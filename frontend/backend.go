@@ -393,6 +393,7 @@ const (
 	ExternalRequestPhone   ExternalRequestKind = "phone"
 	ExternalRequestSMS     ExternalRequestKind = "sms"
 	ExternalRequestBrowser ExternalRequestKind = "browser"
+	ExternalRequestRanking ExternalRequestKind = "ranking"
 )
 
 // ExternalRequest is a guest-requested handset action. Sequence is an opaque,
@@ -411,6 +412,22 @@ type ExternalRequest struct {
 type ExternalRequestBackend interface {
 	ExternalRequests() []ExternalRequest
 	ClearExternalRequests(through uint64)
+}
+
+// GameRankingBackend opens a modeled handset page and acknowledges the request
+// only when the virtual service has returned a readable page.
+type GameRankingBackend interface {
+	OpenGameRanking(sequence uint64) (GameRankingPage, error)
+}
+
+type GameRankingPage struct {
+	Title    string
+	Sections []GameRankingSection
+}
+
+type GameRankingSection struct {
+	Label string
+	Lines []string
 }
 
 type PointerBackend interface {

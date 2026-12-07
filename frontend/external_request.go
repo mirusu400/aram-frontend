@@ -66,6 +66,10 @@ func (s *Shell) syncExternalRequests() {
 		generation: s.frameGeneration,
 	}
 	s.panel = externalRequestPanel(s, request, "")
+	if request.Kind == ExternalRequestRanking {
+		s.executeExternalRequestAction("ranking")
+		return
+	}
 	s.setStatus(s.tr("Waiting for external action confirmation"))
 }
 
@@ -80,7 +84,7 @@ func validateExternalRequest(request ExternalRequest) error {
 		return fmt.Errorf("request data exceeds the frontend limit")
 	}
 	switch request.Kind {
-	case ExternalRequestBrowser, ExternalRequestPhone, ExternalRequestSMS:
+	case ExternalRequestBrowser, ExternalRequestPhone, ExternalRequestSMS, ExternalRequestRanking:
 	default:
 		return fmt.Errorf("unknown request kind %q", request.Kind)
 	}
@@ -141,6 +145,17 @@ func externalRequestPanel(s *Shell, request ExternalRequest, failure string) *Pa
 		Title: "External Request",
 	}
 	switch request.Kind {
+	case ExternalRequestRanking:
+		panel.Title = "Game Rankings"
+		panel.Lines = []string{"Loading rankings..."}
+		if failure != "" {
+			panel.Lines = []string{s.trf("Could not load rankings: %s", failure)}
+			panel.Actions = []ToolAction{{ID: "ranking", Label: "Retry", Enabled: true}}
+		}
+		if pending := s.pendingExternalRequest; pending != nil {
+			panel.Busy = pending.busy
+		}
+		return panel
 	case ExternalRequestBrowser:
 		parsed, _ := url.Parse(request.Target)
 		panel.Title = "Open External Link"
@@ -170,7 +185,7 @@ func externalRequestPanel(s *Shell, request ExternalRequest, failure string) *Pa
 			panel.Lines = append(panel.Lines, "A virtual SMS server is not configured.")
 		}
 		if pending := s.pendingExternalRequest; pending != nil {
-			panel.Busy = pending.sendingSMS
+			panel.Busy = pending.busy
 		}
 	}
 	if failure != "" {
@@ -195,13 +210,17 @@ func (s *Shell) executeExternalRequestAction(action string) {
 		return
 	}
 	request := pending.request
-	if pending.sendingSMS {
+	if pending.busy {
 		return
 	}
 	switch action {
+	case "ranking":
+		if request.Kind == ExternalRequestRanking {
+			s.startGameRanking(pending)
+		}
 	case "send-sms":
 		if request.Kind == ExternalRequestSMS && s.hasSMSRelay() && s.smsRelayResults == nil && !s.loading {
-			pending.sendingSMS = true
+			pending.busy = true
 			pending.failure = ""
 			s.startSMSRelay(request.Sequence)
 			s.panel = externalRequestPanel(s, request, "")

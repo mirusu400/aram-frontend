@@ -19,6 +19,7 @@ type Panel struct {
 	AllowGuestInput bool
 	Session         uint64
 	Memory          *MemorySnapshot
+	Ranking         *GameRankingPage
 }
 
 // guestInputAllowed reports whether host controls still reach the guest. Any

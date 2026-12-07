@@ -223,7 +223,9 @@ func (u *shellUI) syncInteractiveToolPanel(shell *Shell) {
 			design.Components.SubtleButton.MinHeight,
 			widget.TextPositionCenter,
 			func() {
-				if panel.Kind == "issue-report" {
+				if panel.Ranking != nil {
+					shell.showRankingSection(panel.Ranking, action.ID)
+				} else if panel.Kind == "issue-report" {
 					shell.executeIssueReportAction(action.ID, panel.FieldValues)
 				} else if panel.Kind == smsPanelKind {
 					shell.deliverPanelSMS(panel)

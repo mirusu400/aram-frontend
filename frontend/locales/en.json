@@ -1,4 +1,8 @@
 {
+  "Game Rankings": "Game Rankings",
+  "Loading rankings...": "Loading rankings...",
+  "Could not load rankings: %s": "Could not load rankings: %s",
+  "Virtual network unavailable": "Virtual network unavailable",
   "Could not save the recent file.": "Could not save the recent file.",
   "Open the original game file again. Its browser copy is unavailable.": "Open the original game file again. Its browser copy is unavailable.",
   "Handset Profiles": "Handset Profiles",

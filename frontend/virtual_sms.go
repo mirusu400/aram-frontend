@@ -87,7 +87,7 @@ func (s *Shell) finishSMSRelay(result smsRelayResult) {
 		if pending == nil || pending.request.Sequence != result.sequence || pending.generation != result.generation {
 			return
 		}
-		pending.sendingSMS = false
+		pending.busy = false
 		if result.err != nil {
 			pending.failure = result.err.Error()
 			if s.panel != nil && s.panel.Kind == externalRequestPanelKind {
