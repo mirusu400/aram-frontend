@@ -11,6 +11,9 @@ import (
 // the single way back to the full interface, so it must never be covered.
 
 func (s *Shell) focusModeActive() bool {
+	if s.panel != nil && s.panel.Ranking != nil || s.pendingExternalRequest != nil && s.pendingExternalRequest.request.Kind == ExternalRequestRanking {
+		return false
+	}
 	return s.focusMode && s.problem == nil && platformUsesTouchLayout()
 }
 

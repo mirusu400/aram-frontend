@@ -41,4 +41,7 @@ func TestGameRankingPageRetriesAndSwitchesDifficultyInsideShell(t *testing.T) {
 	if s.panel.Lines[1] != "5" || s.panel.Actions[1].Enabled {
 		t.Fatal("failed to switch section")
 	}
+	if err := s.releaseCurrentInput(true); err != nil || s.panel != nil {
+		t.Fatalf("closed title left its ranking visible: panel=%+v, err=%v", s.panel, err)
+	}
 }
