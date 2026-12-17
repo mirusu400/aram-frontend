@@ -327,7 +327,7 @@ func defaultSettings() Settings {
 	return Settings{
 		Language:              string(systemLanguage()),
 		ThemeMode:             systemThemeMode(),
-		ThemeFamily:           themeFamilyModern,
+		ThemeFamily:           themeFamilyMulmaru,
 		IntegerScaling:        true,
 		PreserveAspect:        true,
 		ScreenLayout:          "center",
@@ -384,8 +384,8 @@ func (s *Settings) normalize() {
 	if s.ThemeMode != "light" && s.ThemeMode != "dark" {
 		s.ThemeMode = "light"
 	}
-	if s.ThemeFamily != themeFamilyModern && !isRetroFamily(s.ThemeFamily) {
-		s.ThemeFamily = themeFamilyModern
+	if s.ThemeFamily != themeFamilyMulmaru && s.ThemeFamily != themeFamilyModern && !isRetroFamily(s.ThemeFamily) {
+		s.ThemeFamily = themeFamilyMulmaru
 	}
 	display := s.globalDisplayProfile()
 	display.normalize()

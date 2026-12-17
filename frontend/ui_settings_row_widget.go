@@ -7,7 +7,7 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 )
 
-// buildSettingsRow renders one row. actionWidth is measured once per section
+// buildSettingsRow renders one row. actionWidth comes from the panel geometry
 // so every row reserves the same space for its control; the label and
 // description wrap inside what is left instead of stretching the row wider
 // than the panel, which used to push the control out of view entirely.
@@ -27,7 +27,7 @@ func (u *shellUI) buildSettingsRow(
 		sliderWidth = design.px(110)
 	}
 	if model.slider != nil {
-		actionWidth = sliderWidth + design.Space.S + sliderValueWidth
+		actionWidth = max(actionWidth, sliderWidth+design.Space.S+sliderValueWidth)
 	}
 	stacked := u.settingsRowStacks(design, actionWidth)
 	if stacked {
@@ -110,14 +110,19 @@ func (u *shellUI) buildSettingsRow(
 			entries[index] = index
 		}
 		initial := clampInt(dropdownModel.value(), 0, dropdownModel.count-1)
-		entryLabel := func(entry any) string {
+		label := func(entry any) string {
 			index, _ := entry.(int)
 			return dropdownModel.label(index)
 		}
-		// The closed button has only the column to work with; the open list
-		// gets the full entry width.
+		// Keep full option names readable inside the open list, including its scrollbar.
+		handleSize := design.px(24)
+		trackPadding := design.px(3)
+		entryWidth := actionLabelWidth - handleSize - 2*trackPadding
+		entryLabel := func(entry any) string {
+			return wrapOptionLabel(label(entry), design.Type.Body, entryWidth)
+		}
 		buttonLabel := func(entry any) string {
-			return fitTextToWidth(entryLabel(entry), design.Type.Strong, actionLabelWidth)
+			return fitTextToWidth(label(entry), design.Type.Strong, actionLabelWidth)
 		}
 		trackIdle := euiimage.NewNineSliceColor(design.Palette.Border)
 		trackHover := euiimage.NewNineSliceColor(design.Palette.BorderStrong)
@@ -146,7 +151,7 @@ func (u *shellUI) buildSettingsRow(
 					HTextPosition: widget.TextPositionEnd,
 					VTextPosition: widget.TextPositionCenter,
 				},
-				MinSize: &image.Point{Y: design.px(32)},
+				MinSize: &image.Point{X: actionWidth, Y: design.px(32)},
 			}),
 			widget.ListComboButtonOpts.ListParams(&widget.ListParams{
 				ScrollContainerImage: &widget.ScrollContainerImage{
@@ -161,8 +166,8 @@ func (u *shellUI) buildSettingsRow(
 						Disabled: trackIdle,
 					},
 					HandleImage:   design.Components.SliderHandle,
-					MinHandleSize: intPointer(design.px(24)),
-					TrackPadding:  &widget.Insets{Left: design.px(3), Right: design.px(3)},
+					MinHandleSize: &handleSize,
+					TrackPadding:  &widget.Insets{Left: trackPadding, Right: trackPadding},
 				},
 				EntryFace: design.Type.Body,
 				EntryColor: &widget.ListEntryColor{

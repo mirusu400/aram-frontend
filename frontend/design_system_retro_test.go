@@ -81,6 +81,11 @@ func TestRetroPaletteSpecsMatchThemes(t *testing.T) {
 }
 
 func TestNewARAMDesignSystemFamilies(t *testing.T) {
+	defaults := defaultSettings()
+	launcher := newARAMDesignSystem(defaults.ThemeMode, defaults.ThemeFamily)
+	if launcher.Family != themeFamilyMulmaru || launcher.Theme.DefaultFace != launcher.Type.Body {
+		t.Fatal("the initial launcher must use the Mulmaru skin and its body face")
+	}
 	modern := newARAMDesignSystem("light", themeFamilyModern)
 	if modern.Family != themeFamilyModern {
 		t.Fatalf("modern family = %q", modern.Family)
@@ -123,15 +128,15 @@ func TestThemeFamilySettingNormalization(t *testing.T) {
 	}
 	s.ThemeFamily = "bogus"
 	s.normalize()
-	if s.ThemeFamily != themeFamilyModern {
+	if s.ThemeFamily != themeFamilyMulmaru {
 		t.Fatalf("invalid family normalized to %q, want %q",
-			s.ThemeFamily, themeFamilyModern)
+			s.ThemeFamily, themeFamilyMulmaru)
 	}
 	s.ThemeFamily = ""
 	s.normalize()
-	if s.ThemeFamily != themeFamilyModern {
+	if s.ThemeFamily != themeFamilyMulmaru {
 		t.Fatalf("empty family normalized to %q, want %q",
-			s.ThemeFamily, themeFamilyModern)
+			s.ThemeFamily, themeFamilyMulmaru)
 	}
 }
 

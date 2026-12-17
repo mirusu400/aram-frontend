@@ -22,7 +22,7 @@ func (u *shellUI) homeEmptyContent(shell *Shell, tab string, folders []string, w
 		})),
 	)
 	content.AddChild(homeText(homeEmptyMessage(shell, tab, folders, shell.libraryScanning),
-		design.Type.Body, homeColorMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
+		design.Type.Body, u.design.Palette.TextMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
 		max(1, width-design.px(64))))
 	addButton := func(id, label string, primary bool, action func()) {
 		style := design.Components.SubtleButton
@@ -49,7 +49,7 @@ func (u *shellUI) homeEmptyContent(shell *Shell, tab string, folders []string, w
 		addButton("home.add_folder", "Add game folder", false, shell.chooseLibraryFolder)
 		if !platformLibraryFolderPickerAvailable() {
 			content.AddChild(homeText(shell.tr("In the browser, open individual game files instead of folders."),
-				design.Type.Caption, homeColorMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
+				design.Type.Caption, u.design.Palette.TextMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
 				max(1, width-design.px(64))))
 		}
 	}
@@ -84,7 +84,7 @@ func homeFavoriteIcon(design *ARAMDesignSystem) *ebiten.Image {
 	}
 	star.Close()
 	var options vector.DrawPathOptions
-	options.ColorScale.ScaleWithColor(homeColorStar)
+	options.ColorScale.ScaleWithColor(design.Palette.Warning)
 	options.AntiAlias = true
 	vector.FillPath(icon, &star, nil, &options)
 	return icon

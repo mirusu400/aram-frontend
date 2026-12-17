@@ -3,6 +3,7 @@ package frontend
 // themeFamilyModern selects the built-in vector-drawn design system; the retro
 // families select a sprite skin from the embedded pack in retrothemes/.
 const themeFamilyModern = "modern"
+const themeFamilyMulmaru = "mulmaru"
 
 // retroFamilies lists the sprite skins in presentation order. Each family has
 // a light and a dark variant resolved through the existing ThemeMode setting.
@@ -19,9 +20,9 @@ func isRetroFamily(family string) bool {
 	return false
 }
 
-// themeFamilyChoices lists every selectable skin, the modern default first.
+// themeFamilyChoices lists every selectable skin, the first-launch skin first.
 func themeFamilyChoices() []string {
-	return append([]string{themeFamilyModern}, retroFamilies()...)
+	return append([]string{themeFamilyMulmaru, themeFamilyModern}, retroFamilies()...)
 }
 
 func themeFamilyIndex(family string) int {
@@ -36,6 +37,8 @@ func themeFamilyIndex(family string) int {
 // themeFamilyLabel returns the English display label localization keys use.
 func themeFamilyLabel(family string) string {
 	switch family {
+	case themeFamilyMulmaru:
+		return "Mulmaru"
 	case "chrome-blue":
 		return "Chrome Blue"
 	case "candy-orange":

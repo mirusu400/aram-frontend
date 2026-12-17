@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
@@ -85,37 +86,15 @@ func (u *shellUI) settingsRowsWidth(design *ARAMDesignSystem) int {
 	return max(1, width-u.settingsContentLeft(design)-design.Space.L)
 }
 
-// settingsActionWidth sizes the right-hand action column so the widest label
-// in the section fits inside it.
-func (u *shellUI) settingsActionWidth(shell *Shell, models []settingsRowModel) int {
+// settingsActionWidth uses the same responsive column in every section.
+func (u *shellUI) settingsActionWidth() int {
 	design := u.design
-	widest := 0.0
-	measure := func(label string) {
-		if label == "" {
-			return
-		}
-		w, _ := text.Measure(label, *design.Type.Strong, 0)
-		if w > widest {
-			widest = w
-		}
-	}
-	for _, model := range models {
-		measure(shell.tr(model.value))
-		if model.dropdown != nil {
-			for index := 0; index < model.dropdown.count; index++ {
-				measure(model.dropdown.label(index))
-			}
-		}
-	}
-	// Both the value buttons and the dropdown buttons carry horizontal text
-	// padding, and the dropdown needs room for its own frame.
-	width := int(widest) + 2*design.Space.M
 	rows := u.settingsRowsWidth(design)
 	minWidth, share := design.px(settingsActionMinWidth), settingsActionMaxShare
 	if u.compact {
 		minWidth, share = design.px(settingsCompactActionMinWidth), settingsCompactActionMaxShare
 	}
-	return clampInt(width, minWidth, int(float64(rows)*share))
+	return clampInt(int(184*typeRampScale(design)), minWidth, int(float64(rows)*share))
 }
 
 // settingsRowStacks reports whether a row puts its control under the copy
@@ -136,6 +115,37 @@ func (u *shellUI) settingsCopyWidth(design *ARAMDesignSystem, actionWidth int) i
 		return max(design.px(80), rows-2*design.Space.M)
 	}
 	return max(design.px(80), rows-design.Space.M-actionWidth-design.Space.L)
+}
+
+// Wrap at word boundaries when possible and split long names at whole glyphs.
+func wrapOptionLabel(label string, face *text.Face, width int) string {
+	var lines []string
+	for len(label) > 0 {
+		if w, _ := text.Measure(label, *face, 0); w <= float64(width) {
+			break
+		}
+		cut, space := 0, 0
+		for index, r := range label {
+			_, size := utf8.DecodeRuneInString(label[index:])
+			end := index + size
+			if w, _ := text.Measure(label[:end], *face, 0); w > float64(width) && cut > 0 {
+				break
+			}
+			cut = end
+			if r == ' ' {
+				space = end
+			}
+		}
+		if space > 0 {
+			cut = space
+		}
+		lines = append(lines, strings.TrimSpace(label[:cut]))
+		label = strings.TrimSpace(label[cut:])
+	}
+	if label != "" {
+		lines = append(lines, label)
+	}
+	return strings.Join(lines, "\n")
 }
 
 // fitTextToWidth trims a label with an ellipsis until it fits. The action

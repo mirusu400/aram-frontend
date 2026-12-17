@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"image/color"
 	"time"
 
 	euiimage "github.com/ebitenui/ebitenui/image"
@@ -44,10 +45,10 @@ func (u *shellUI) highlightHomeRow(path string) {
 		return
 	}
 	if previous, ok := u.homeRowContainers[u.homeSelectedPath]; ok {
-		previous.SetBackgroundImage(euiimage.NewNineSliceColor(homeColorTransparent))
+		previous.SetBackgroundImage(euiimage.NewNineSliceColor(color.Transparent))
 	}
 	if current, ok := u.homeRowContainers[path]; ok {
-		current.SetBackgroundImage(euiimage.NewNineSliceColor(homeColorRowSelect))
+		current.SetBackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.AccentSoft))
 	}
 	u.homeSelectedPath = path
 	enabled := path != ""

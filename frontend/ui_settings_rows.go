@@ -50,9 +50,7 @@ type settingsDropdownBinding struct {
 
 func (u *shellUI) settingsRows(shell *Shell) []*widget.Container {
 	rows := u.settingsRowModels(shell)
-	// One width for the whole section keeps the action column aligned down
-	// the page instead of stepping in and out row by row.
-	actionWidth := u.settingsActionWidth(shell, rows)
+	actionWidth := u.settingsActionWidth()
 	result := make([]*widget.Container, 0, len(rows))
 	for _, row := range rows {
 		result = append(result, u.buildSettingsRow(row, actionWidth))

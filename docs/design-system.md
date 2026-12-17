@@ -34,12 +34,13 @@ New UI should consume semantic roles rather than adding raw colors or
 component-local spacing. Guest framebuffer scaling and filtering remain in
 `frontend/render.go` and must not move into the widget layer.
 
-Light is the default theme; the Appearance settings page switches to the
-neutral dark palette at runtime and persists the choice.
+The initial launcher uses Mulmaru for its labels and headings. Its game list,
+selection and actions follow the active light or dark palette. Appearance
+settings persist both the selected mode and skin.
 
 ## Sprite skins
 
-Besides the vector-drawn `modern` family, the Appearance page offers five
+Alongside the vector-drawn `mulmaru` and `modern` families, the Appearance page offers five
 retro sprite skins (`chrome-blue`, `candy-orange`, `mono-lcd`, `glass-touch`,
 `neon-edge`) embedded under `frontend/retrothemes/` (original CC0 artwork).
 Each family ships a light and a dark variant selected by the existing theme

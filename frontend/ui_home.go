@@ -14,25 +14,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-// Home launcher skin — a dark feature-phone app selector, modeled on the
-// handset launcher screenshot: green-underlined tabs, tan row numbers, colored
-// app tiles, and a soft-key bar. These colors are deliberately their own fixed
-// (always-dark) palette, not the app design system, because Home stands in for
-// the device's own screen.
-var (
-	homeColorBg          = color.NRGBA{0x0e, 0x10, 0x12, 0xff}
-	homeColorSoftbar     = color.NRGBA{0x07, 0x08, 0x0a, 0xff}
-	homeColorDivider     = color.NRGBA{0x2b, 0x2f, 0x33, 0xff}
-	homeColorRowSelect   = color.NRGBA{0x22, 0x3a, 0x1f, 0xff}
-	homeColorTabActive   = color.NRGBA{0x8b, 0xc9, 0x3f, 0xff}
-	homeColorTabIdle     = color.NRGBA{0xb6, 0xbb, 0xc0, 0xff}
-	homeColorNumber      = color.NRGBA{0xd2, 0xb2, 0x5c, 0xff}
-	homeColorName        = color.NRGBA{0xed, 0xef, 0xf1, 0xff}
-	homeColorStar        = color.NRGBA{0xe8, 0xc0, 0x55, 0xff}
-	homeColorMuted       = color.NRGBA{0x8a, 0x8f, 0x94, 0xff}
-	homeColorTransparent = color.NRGBA{0, 0, 0, 0}
-)
-
 // homeIconPalette gives each title a stable, distinct tile color, standing in
 // for the per-app icons on the reference handset.
 var homeIconPalette = []color.NRGBA{
@@ -49,10 +30,6 @@ const (
 	homeIconSize          = 26
 	homeMaxFolderChips    = 3
 )
-
-func homeBackgroundImage() *euiimage.NineSlice {
-	return euiimage.NewNineSliceColor(homeColorBg)
-}
 
 // homeRow is one launcher list entry, with its 1-based position and star state.
 type homeRow struct {
@@ -149,13 +126,13 @@ func (u *shellUI) rebuildHomeContent(
 	u.homeSelectedPath = selectedPath
 
 	u.homeBody.AddChild(u.homeTabBar(shell, tab))
-	u.homeBody.AddChild(homeDividerAtScale(homeTabBarHeight, u.design.Scale))
+	u.homeBody.AddChild(u.homeDivider(homeTabBarHeight))
 	if installed {
 		u.homeBody.AddChild(u.homeFolderBar(shell, folders))
 		if len(folders) > 0 {
 			contentTop += u.design.px(32)
 			u.homeBody.AddChild(homeText(shell.tr("Games in these folders appear here."),
-				u.design.Type.Caption, homeColorMuted,
+				u.design.Type.Caption, u.design.Palette.TextMuted,
 				widget.AnchorLayoutData{
 					Padding: &widget.Insets{Left: u.design.px(22), Top: u.design.px(homeTabBarHeight + homeSoftkeyHeight)},
 				}, max(1, rect.Dx()-u.design.px(44))))
@@ -195,15 +172,15 @@ func (u *shellUI) homeTabBar(shell *Shell, active string) *widget.Container {
 
 // homeTabCell is one tab: a label over a green underline shown only when active.
 func (u *shellUI) homeTabCell(shell *Shell, tab, label string, active bool) *widget.Container {
-	textColor := homeColorTabIdle
-	underline := homeColorTransparent
+	textColor := u.design.Palette.TextMuted
+	underline := color.NRGBA{}
 	if active {
-		textColor = homeColorTabActive
-		underline = homeColorTabActive
+		textColor = u.design.Palette.Accent
+		underline = u.design.Palette.Accent
 	}
 	tabName := tab
 	cell := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(homeColorTransparent)),
+		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(color.NRGBA{})),
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
 			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
 			widget.RowLayoutOpts.Spacing(u.design.px(6)),
@@ -242,7 +219,7 @@ func (u *shellUI) homeFolderBar(shell *Shell, folders []string) *widget.Containe
 			VerticalPosition:   widget.AnchorLayoutPositionStart,
 		})),
 	)
-	addFolder := homeFlatButton(u, "+ "+shell.tr("Add folder"), homeColorTabActive, func() {
+	addFolder := homeFlatButton(u, "+ "+shell.tr("Add folder"), u.design.Palette.Accent, func() {
 		shell.chooseLibraryFolder()
 	})
 	addFolder.GetWidget().Disabled = !platformLibraryFolderPickerAvailable()
@@ -250,12 +227,12 @@ func (u *shellUI) homeFolderBar(shell *Shell, folders []string) *widget.Containe
 	for shown, folder := range folders {
 		if shown >= homeMaxFolderChips {
 			bar.AddChild(homeText(shell.trf("+%d", len(folders)-homeMaxFolderChips),
-				u.design.Type.Caption, homeColorMuted,
+				u.design.Type.Caption, u.design.Palette.TextMuted,
 				widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
 			break
 		}
 		target := folder
-		bar.AddChild(homeFlatButton(u, "x "+shorten(filepath.Base(folder), 16), homeColorMuted, func() {
+		bar.AddChild(homeFlatButton(u, "x "+shorten(filepath.Base(folder), 16), u.design.Palette.TextMuted, func() {
 			shell.removeLibraryFolderPath(target)
 		}))
 	}
@@ -290,7 +267,7 @@ func (u *shellUI) homeRowScroll(shell *Shell, rows []homeRow, top int, selectedP
 		widget.ScrollContainerOpts.Content(content),
 		widget.ScrollContainerOpts.StretchContentWidth(),
 		widget.ScrollContainerOpts.Image(&widget.ScrollContainerImage{
-			Idle: euiimage.NewNineSliceColor(homeColorTransparent),
+			Idle: euiimage.NewNineSliceColor(color.NRGBA{}),
 			Mask: euiimage.NewNineSliceColor(color.NRGBA{0xff, 0xff, 0xff, 0xff}),
 		}),
 		widget.ScrollContainerOpts.WidgetOpts(
@@ -310,9 +287,9 @@ func (u *shellUI) homeRowScroll(shell *Shell, rows []homeRow, top int, selectedP
 
 // homeRowWidget is one clickable title row: number, colored tile, name, star.
 func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widget.Container {
-	background := euiimage.NewNineSliceColor(homeColorTransparent)
+	background := euiimage.NewNineSliceColor(color.NRGBA{})
 	if selected {
-		background = euiimage.NewNineSliceColor(homeColorRowSelect)
+		background = euiimage.NewNineSliceColor(u.design.Palette.AccentSoft)
 	}
 	path := row.path
 	actionWidth := 0
@@ -345,7 +322,7 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 			VerticalPosition:   widget.AnchorLayoutPositionCenter,
 		})),
 	)
-	number := homeText(fmt.Sprintf("%02d", row.number), u.design.Type.Strong, homeColorNumber,
+	number := homeText(fmt.Sprintf("%02d", row.number), u.design.Type.Strong, u.design.Palette.TextMuted,
 		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0)
 	number.GetWidget().MinWidth = u.design.px(26)
 	left.AddChild(number)
@@ -355,7 +332,7 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 		width := shell.guestViewportRect(u.viewportWidth, u.viewportHeight).Dx()
 		title = fitTextToWidth(title, u.design.Type.Body, max(1, width-u.design.px(22+26+homeIconSize+24+24)-actionWidth))
 	}
-	left.AddChild(homeText(title, u.design.Type.Body, homeColorName,
+	left.AddChild(homeText(title, u.design.Type.Body, u.design.Palette.Text,
 		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
 	container.AddChild(left)
 
@@ -374,13 +351,13 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 	}
 	if actionWidth > 0 {
 		if u.homeActionsIcon == nil {
-			icon := drawModernIconAtScale("more", homeColorName, u.design.Scale)
+			icon := drawModernIconAtScale("more", u.design.Palette.Text, u.design.Scale)
 			u.homeActionsIcon = &widget.GraphicImage{Idle: icon, Pressed: icon}
 		}
 		more := widget.NewButton(
 			widget.ButtonOpts.Image(&widget.ButtonImage{
-				Idle:    euiimage.NewNineSliceColor(homeColorTransparent),
-				Pressed: euiimage.NewNineSliceColor(homeColorRowSelect),
+				Idle:    euiimage.NewNineSliceColor(color.NRGBA{}),
+				Pressed: euiimage.NewNineSliceColor(u.design.Palette.AccentSoft),
 			}),
 			widget.ButtonOpts.Graphic(u.homeActionsIcon),
 			widget.ButtonOpts.ClickedHandler(func(*widget.ButtonClickedEventArgs) {
@@ -433,7 +410,7 @@ func homeBottomBarHeight() int {
 // remains readable on narrow phones.
 func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Container {
 	bar := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(homeColorSoftbar)),
+		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.Surface)),
 		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
 		widget.ContainerOpts.WidgetOpts(
 			widget.WidgetOpts.MinSize(0, u.design.px(homeBottomBarHeight())),
@@ -455,7 +432,7 @@ func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Cont
 			}),
 		),
 	)
-	fav := homeFlatButton(u, shell.homeFavoriteActionLabel(selectedPath), homeColorStar, func() {
+	fav := homeFlatButton(u, shell.homeFavoriteActionLabel(selectedPath), u.design.Palette.Warning, func() {
 		shell.toggleFavoritePath(u.homeSelectedPath)
 	})
 	fav.GetWidget().Disabled = selectedPath == ""
@@ -467,7 +444,7 @@ func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Cont
 	bottom.AddChild(fav)
 	u.homeFavButton = fav
 	if currentNativeShortcutHost() != nil {
-		shortcut := homeFlatButton(u, shell.tr("Create shortcut"), homeColorName, func() {
+		shortcut := homeFlatButton(u, shell.tr("Create shortcut"), u.design.Palette.Text, func() {
 			shell.pinHomeShortcut(u.homeSelectedPath)
 		})
 		shortcut.GetWidget().Disabled = selectedPath == ""
@@ -482,7 +459,7 @@ func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Cont
 		u.homeShortcutButton = nil
 	}
 
-	open := homeFlatButton(u, shell.tr("Open"), homeColorTabActive, func() {
+	open := homeFlatButton(u, shell.tr("Open"), u.design.Palette.Accent, func() {
 		shell.homeOpenPath(u.homeSelectedPath)
 	})
 	open.GetWidget().Disabled = selectedPath == ""
@@ -512,16 +489,16 @@ func homeText(label string, face *text.Face, textColor color.NRGBA, layoutData a
 // homeFlatButton is a borderless, colored-text tappable label for the soft-key
 // bar and folder controls.
 func homeFlatButton(u *shellUI, label string, textColor color.NRGBA, clicked func()) *widget.Button {
-	transparent := euiimage.NewNineSliceColor(homeColorTransparent)
+	transparent := euiimage.NewNineSliceColor(color.NRGBA{})
 	return widget.NewButton(
 		widget.ButtonOpts.Image(&widget.ButtonImage{
 			Idle:    transparent,
-			Hover:   euiimage.NewNineSliceColor(color.NRGBA{0xff, 0xff, 0xff, 0x14}),
-			Pressed: euiimage.NewNineSliceColor(color.NRGBA{0xff, 0xff, 0xff, 0x24}),
+			Hover:   euiimage.NewNineSliceColor(u.design.Palette.SurfaceHover),
+			Pressed: euiimage.NewNineSliceColor(u.design.Palette.AccentSoft),
 		}),
 		widget.ButtonOpts.Text(label, u.design.Type.Strong, &widget.ButtonTextColor{
 			Idle:     textColor,
-			Disabled: homeColorMuted,
+			Disabled: u.design.Palette.TextMuted,
 		}),
 		widget.ButtonOpts.TextPadding(&widget.Insets{Left: u.design.px(12), Right: u.design.px(12), Top: u.design.px(6), Bottom: u.design.px(6)}),
 		widget.ButtonOpts.ClickedHandler(func(*widget.ButtonClickedEventArgs) {
@@ -533,13 +510,10 @@ func homeFlatButton(u *shellUI, label string, textColor color.NRGBA, clicked fun
 	)
 }
 
-func homeDivider(top int) *widget.Container {
-	return homeDividerAtScale(top, 1)
-}
-
-func homeDividerAtScale(top int, scale float64) *widget.Container {
+func (u *shellUI) homeDivider(top int) *widget.Container {
+	scale := u.design.Scale
 	return widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(homeColorDivider)),
+		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.Border)),
 		widget.ContainerOpts.WidgetOpts(
 			widget.WidgetOpts.MinSize(0, scaledPixels(1, scale)),
 			widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{

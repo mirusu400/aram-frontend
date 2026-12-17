@@ -39,7 +39,7 @@ func TestSettingsRowGeometryFitsPanel(t *testing.T) {
 			for _, section := range settingsSectionsUnderTest {
 				u.settingsSection = section
 				models := u.settingsRowModels(shell)
-				actionWidth := u.settingsActionWidth(shell, models)
+				actionWidth := u.settingsActionWidth()
 				floor := settingsActionMinWidth
 				if u.compact {
 					floor = settingsCompactActionMinWidth
@@ -67,6 +67,17 @@ func TestSettingsRowGeometryFitsPanel(t *testing.T) {
 					// unreachable.
 					row := u.buildSettingsRow(model, actionWidth)
 					children := row.Children()
+					if model.dropdown != nil {
+							row.Validate()
+						want := actionWidth
+						if u.settingsRowStacks(design, actionWidth) {
+							want = copyWidth
+						}
+						if got, _ := children[1].PreferredSize(); got != want {
+							t.Errorf("%s/%dx%d/%s/%s dropdown width = %d, want %d",
+								family, viewport[0], viewport[1], section, model.label, got, want)
+						}
+					}
 					if len(children) == 0 {
 						t.Fatalf("%s/%s/%q: row has no children",
 							family, section, model.label)
@@ -84,8 +95,7 @@ func TestSettingsRowGeometryFitsPanel(t *testing.T) {
 	}
 }
 
-// TestSettingsActionColumnFitsItsLabels checks the column is measured from the
-// labels it has to hold, not from a constant that only suited one type ramp.
+// Long values on the larger pixel ramp must fit the shared action column.
 func TestSettingsActionColumnFitsItsLabels(t *testing.T) {
 	temporary := t.TempDir()
 	t.Setenv("APPDATA", temporary)
@@ -100,7 +110,7 @@ func TestSettingsActionColumnFitsItsLabels(t *testing.T) {
 	for _, section := range settingsSectionsUnderTest {
 		u.settingsSection = section
 		models := u.settingsRowModels(shell)
-		actionWidth := u.settingsActionWidth(shell, models)
+		actionWidth := u.settingsActionWidth()
 		labelWidth := actionWidth - 2*design.Space.S
 		for _, model := range models {
 			if model.slider != nil {

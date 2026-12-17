@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ebitenui/ebitenui"
+	euiimage "github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -134,10 +135,9 @@ func newShellUI(shell *Shell, design *ARAMDesignSystem) *shellUI {
 
 	// The Home surface sits in the guest viewport, behind the chrome bars and
 	// the modal scrim, so File/Settings dialogs float over it. It is built
-	// empty here and populated by syncHomeSurface. Its dark feature-phone skin
-	// is its own palette, not the app design system.
+	// empty here and populated by syncHomeSurface. It uses the active skin throughout.
 	view.homeContainer = widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(homeBackgroundImage()),
+		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(design.Palette.SurfaceRaised)),
 		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
 	)
 	view.homeContainer.GetWidget().SetVisibility(widget.Visibility_Hide)

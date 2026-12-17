@@ -19,7 +19,7 @@ func (s *Shell) setThemeFamily(family string) {
 	if family == s.settings.ThemeFamily {
 		return
 	}
-	if family != themeFamilyModern && !isRetroFamily(family) {
+	if family != themeFamilyMulmaru && family != themeFamilyModern && !isRetroFamily(family) {
 		return
 	}
 	previous := s.settings.ThemeFamily

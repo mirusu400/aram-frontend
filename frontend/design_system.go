@@ -19,6 +19,9 @@ import (
 //go:embed assets/NotoSansKR-ARAM.ttf
 var notoSansKR []byte
 
+//go:embed assets/mulmaru/Mulmaru.otf
+var mulmaruOTF []byte
+
 // ARAMPalette is the semantic color layer for the frontend. UI code should
 // depend on these roles instead of introducing component-local colors.
 type ARAMPalette struct {
@@ -145,43 +148,12 @@ func newARAMDesignSystem(mode, family string) *ARAMDesignSystem {
 
 func newScaledARAMDesignSystem(mode, family string, scale float64) *ARAMDesignSystem {
 	scale = normalizedRenderScale(scale)
-	ds := newScaledModernARAMDesignSystem(mode, scale)
-	if isRetroFamily(family) {
-		applyRetroSkin(ds, family)
-	}
-	return ds
-}
-
-func newModernARAMDesignSystem(mode string) *ARAMDesignSystem {
-	return newScaledModernARAMDesignSystem(mode, 1)
-}
-
-func newScaledModernARAMDesignSystem(mode string, scale float64) *ARAMDesignSystem {
-	scale = normalizedRenderScale(scale)
 	palette := aramPalette(mode)
 	px := func(value int) int { return scaledPixels(value, scale) }
 	spacing := ARAMSpacing{XXS: px(2), XS: px(4), S: px(8), M: px(12), L: px(16), XL: px(24), XXL: px(32)}
 	radius := ARAMRadius{Small: px(6), Medium: px(10), Large: px(14), Pill: px(8)}
 
-	regularSource, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
-	if err != nil {
-		panic("load embedded ARAM regular font: " + err.Error())
-	}
-	boldSource, err := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
-	if err != nil {
-		panic("load embedded ARAM bold font: " + err.Error())
-	}
-	koreanSource, err := text.NewGoTextFaceSource(bytes.NewReader(notoSansKR))
-	if err != nil {
-		panic("load embedded ARAM Korean font: " + err.Error())
-	}
-	typography := ARAMTypography{
-		Caption: goTextFace(regularSource, koreanSource, 11*scale, 400),
-		Body:    goTextFace(regularSource, koreanSource, 13*scale, 400),
-		Strong:  goTextFace(boldSource, koreanSource, 13*scale, 700),
-		Heading: goTextFace(boldSource, koreanSource, 17*scale, 700),
-		Display: goTextFace(boldSource, koreanSource, 24*scale, 700),
-	}
+	typography := shellTypography(family, scale)
 
 	transparent := euiimage.NewNineSliceColor(color.NRGBA{})
 	menuIdle := transparent
@@ -269,7 +241,7 @@ func newScaledModernARAMDesignSystem(mode string, scale float64) *ARAMDesignSyst
 		},
 	}
 
-	return &ARAMDesignSystem{
+	ds := &ARAMDesignSystem{
 		Mode:       mode,
 		Family:     themeFamilyModern,
 		Scale:      scale,
@@ -282,6 +254,44 @@ func newScaledModernARAMDesignSystem(mode string, scale float64) *ARAMDesignSyst
 			DefaultFace:      typography.Body,
 			DefaultTextColor: palette.Text,
 		},
+	}
+	if family == themeFamilyMulmaru {
+		ds.Family = family
+	} else if isRetroFamily(family) {
+		applyRetroSkin(ds, family)
+	}
+	return ds
+}
+
+func shellTypography(family string, scale float64) ARAMTypography {
+	koreanSource, err := text.NewGoTextFaceSource(bytes.NewReader(notoSansKR))
+	if err != nil {
+		panic("load embedded ARAM Korean font: " + err.Error())
+	}
+	if family == themeFamilyMulmaru {
+		pixel, err := text.NewGoTextFaceSource(bytes.NewReader(mulmaruOTF))
+		if err != nil {
+			panic("load embedded Mulmaru font: " + err.Error())
+		}
+		// Mulmaru has a 12px grid. Use whole strikes for labels and headings.
+		body := goTextFace(pixel, koreanSource, 12*scale, 400)
+		heading := goTextFace(pixel, koreanSource, 24*scale, 700)
+		return ARAMTypography{Caption: body, Body: body, Strong: body, Heading: heading, Display: heading}
+	}
+	regularSource, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
+	if err != nil {
+		panic("load embedded ARAM regular font: " + err.Error())
+	}
+	boldSource, err := text.NewGoTextFaceSource(bytes.NewReader(gobold.TTF))
+	if err != nil {
+		panic("load embedded ARAM bold font: " + err.Error())
+	}
+	return ARAMTypography{
+		Caption: goTextFace(regularSource, koreanSource, 11*scale, 400),
+		Body:    goTextFace(regularSource, koreanSource, 13*scale, 400),
+		Strong:  goTextFace(boldSource, koreanSource, 13*scale, 700),
+		Heading: goTextFace(boldSource, koreanSource, 17*scale, 700),
+		Display: goTextFace(boldSource, koreanSource, 24*scale, 700),
 	}
 }
 
