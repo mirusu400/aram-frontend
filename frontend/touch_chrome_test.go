@@ -67,7 +67,11 @@ func TestSyncTouchChromeHidesWhenATitleStartsRunning(t *testing.T) {
 }
 
 func TestTouchChromeHiddenYieldsToPanelsEditorAndFocusMode(t *testing.T) {
-	shell := &Shell{touchChromeHidden: true}
+	shell := &Shell{touchChromeHidden: true, activeMenu: -1}
+	if shell.touchChromeHiddenActive() || shell.touchChromeToggleAvailable() {
+		t.Fatal("home should stay visible when no title is loaded")
+	}
+	shell.input = &InputInfo{}
 	if shell.touchChromeHiddenActive() != platformUsesTouchLayout() {
 		t.Fatalf(
 			"touchChromeHiddenActive = %t, want %t",

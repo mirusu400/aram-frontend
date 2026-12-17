@@ -7,6 +7,7 @@ import (
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
 // updateSettingsTouchScroll drags the settings rows with a finger. The
@@ -28,12 +29,10 @@ func (u *shellUI) updateSettingsTouchScroll(shell *Shell) {
 	// An open dropdown owns vertical drags so its scrollbar remains usable.
 	// Letting the settings page recognizer see the same finger would cancel the
 	// dropdown interaction and move the page behind it instead.
-	for _, binding := range u.settingsDropdowns {
-		if binding.dropdown.ContentVisible() {
-			u.settingsTouchActive = false
-			u.settingsTouchDragged = false
-			return
-		}
+	if u.settingsDropdownOpen() {
+		u.settingsTouchActive = false
+		u.settingsTouchDragged = false
+		return
 	}
 	if memoryPanel {
 		for _, dropdown := range u.panelDropdowns {
@@ -164,6 +163,10 @@ func (u *shellUI) syncSettingsPanel(shell *Shell) {
 	if u.settingsScroll != nil {
 		u.settingsOffsets[u.settingsSection] = u.settingsScroll.ScrollTop
 	}
+	var navTop float64
+	if u.settingsNavScroll != nil && u.panelWindow != nil {
+		navTop = u.settingsNavScroll.ScrollTop
+	}
 	u.closePanel()
 	u.panelSignature = signature
 	u.scrim.GetWidget().SetVisibility(widget.Visibility_Show)
@@ -175,19 +178,28 @@ func (u *shellUI) syncSettingsPanel(shell *Shell) {
 
 	navWidth := u.settingsNavRailWidth()
 	navigation := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(design.Components.NavRail),
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
 			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
 			widget.RowLayoutOpts.Padding(widget.NewInsetsSimple(design.Space.M)),
 			widget.RowLayoutOpts.Spacing(design.Space.XS),
 		)),
-		widget.ContainerOpts.WidgetOpts(
+	)
+	navScroll := widget.NewScrollContainer(
+		widget.ScrollContainerOpts.Content(navigation),
+		widget.ScrollContainerOpts.StretchContentWidth(),
+		widget.ScrollContainerOpts.Image(&widget.ScrollContainerImage{
+			Idle: design.Components.NavRail, Mask: design.Components.Scroll.Mask,
+		}),
+		widget.ScrollContainerOpts.WidgetOpts(
 			widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
 				HorizontalPosition: widget.AnchorLayoutPositionStart,
 				VerticalPosition:   widget.AnchorLayoutPositionStart,
 				StretchVertical:    true,
 			}),
 			widget.WidgetOpts.MinSize(navWidth, 0),
+			widget.WidgetOpts.ScrolledHandler(func(args *widget.WidgetScrolledEventArgs) {
+				scrollContainerByWheel(u.settingsNavScroll, args.Y)
+			}),
 		),
 	)
 	navigation.AddChild(design.text(
@@ -222,7 +234,9 @@ func (u *shellUI) syncSettingsPanel(shell *Shell) {
 		}
 		navigation.AddChild(button)
 	}
-	contents.AddChild(navigation)
+	navScroll.ScrollTop = navTop
+	u.settingsNavScroll = navScroll
+	contents.AddChild(navScroll)
 
 	contentLeft := u.settingsContentLeft(design)
 	settingsContent := widget.NewContainer(
@@ -312,20 +326,6 @@ func (u *shellUI) syncSettingsPanel(shell *Shell) {
 	settingsContent.AddChild(rowsScroll)
 	contents.AddChild(settingsContent)
 
-	contents.AddChild(design.text(
-		shell.tr("Changes are saved immediately."),
-		design.Type.Caption,
-		design.Palette.TextDisabled,
-		widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionEnd,
-			Padding: &widget.Insets{
-				Left:   contentLeft,
-				Bottom: design.Space.L,
-			},
-		},
-	))
-
 	var settingsWindow *widget.Window
 	doneButton := design.button(
 		shell.tr("Done"),
@@ -353,6 +353,20 @@ func (u *shellUI) syncSettingsPanel(shell *Shell) {
 		},
 	}
 	contents.AddChild(doneButton)
+	doneButton.Validate()
+	doneWidth, _ := doneButton.PreferredSize()
+	messageWidth := headerWidth - doneWidth - design.Space.S
+	message := shell.tr("Changes are saved immediately.")
+	if w, _ := text.Measure(message, *design.Type.Caption, 0); w > float64(messageWidth) {
+		message = shell.tr("Auto-save")
+	}
+	if w, _ := text.Measure(message, *design.Type.Caption, 0); w <= float64(messageWidth) {
+		contents.AddChild(design.text(message, design.Type.Caption, design.Palette.TextDisabled, widget.AnchorLayoutData{
+			HorizontalPosition: widget.AnchorLayoutPositionStart,
+			VerticalPosition:   widget.AnchorLayoutPositionEnd,
+			Padding:            &widget.Insets{Left: contentLeft, Bottom: design.Space.L},
+		}))
+	}
 
 	titleBar := widget.NewContainer(
 		widget.ContainerOpts.BackgroundImage(design.Components.DialogTitle),

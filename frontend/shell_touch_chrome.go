@@ -10,7 +10,7 @@ import "github.com/hajimehoshi/ebiten/v2"
 // touchChromeHiddenActive reports whether the shell chrome is currently
 // stripped in favor of the full-bleed guest viewport.
 func (s *Shell) touchChromeHiddenActive() bool {
-	return s.touchChromeHidden &&
+	return s.input != nil && s.touchChromeHidden &&
 		s.problem == nil &&
 		platformUsesTouchLayout() &&
 		s.panel == nil &&
@@ -22,7 +22,7 @@ func (s *Shell) touchChromeHiddenActive() bool {
 // interactive. Focus mode keeps its own EXIT button, the layout editor owns
 // the whole screen, and open panels or menus already cover the toggle's spot.
 func (s *Shell) touchChromeToggleAvailable() bool {
-	return platformUsesTouchLayout() &&
+	return s.input != nil && platformUsesTouchLayout() &&
 		s.problem == nil &&
 		s.panel == nil &&
 		!s.touchLayoutEditing &&

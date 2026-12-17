@@ -44,7 +44,7 @@ type settingsDropdownModel struct {
 }
 
 type settingsDropdownBinding struct {
-	dropdown *widget.ListComboButton
+	dropdown *settingsDropdown
 	model    *settingsDropdownModel
 }
 

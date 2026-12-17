@@ -26,6 +26,8 @@ func (u *shellUI) updateSurfaceTouchScroll(shell *Shell) {
 		case shell.panel != nil:
 			if shell.panel.Kind == "recent" {
 				scroll = u.recentScroll
+			} else if shell.panel.Kind == "settings" && !u.settingsDropdownOpen() {
+				scroll = u.settingsNavScroll
 			}
 		case shell.problem != nil && !shell.loading && !shell.touchLayoutEditing:
 			scroll = u.problemScroll

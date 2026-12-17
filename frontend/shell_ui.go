@@ -49,6 +49,7 @@ type shellUI struct {
 	outsideHeight        int
 	compact              bool
 	settingsScroll       *widget.ScrollContainer
+	settingsNavScroll    *widget.ScrollContainer
 	settingsSliders      []settingsSliderBinding
 	settingsDropdowns    []settingsDropdownBinding
 	settingsOffsets      map[string]float64
@@ -154,6 +155,10 @@ func newShellUI(shell *Shell, design *ARAMDesignSystem) *shellUI {
 		PrimaryTheme:        design.Theme,
 	}
 	view.sync(shell)
+	if previous := shell.interfaceUI; previous != nil && previous.panelWindow != nil &&
+		previous.settingsNavScroll != nil && view.settingsNavScroll != nil {
+		view.settingsNavScroll.ScrollTop = previous.settingsNavScroll.ScrollTop
+	}
 	return view
 }
 
@@ -435,6 +440,7 @@ func (u *shellUI) closePanel() {
 	}
 	u.panelTextInputs = nil
 	u.settingsScroll = nil
+	u.settingsNavScroll = nil
 	u.recentScroll = nil
 	u.recentRowPaths = nil
 	u.recentSelectedPath = ""

@@ -1,11 +1,6 @@
 package frontend
 
-import (
-	"image"
-
-	euiimage "github.com/ebitenui/ebitenui/image"
-	"github.com/ebitenui/ebitenui/widget"
-)
+import "github.com/ebitenui/ebitenui/widget"
 
 // buildSettingsRow renders one row. actionWidth comes from the panel geometry
 // so every row reserves the same space for its control; the label and
@@ -104,109 +99,12 @@ func (u *shellUI) buildSettingsRow(
 	row.AddChild(copyBlock)
 
 	if model.dropdown != nil {
-		dropdownModel := model.dropdown
-		entries := make([]any, dropdownModel.count)
-		for index := range entries {
-			entries[index] = index
-		}
-		initial := clampInt(dropdownModel.value(), 0, dropdownModel.count-1)
-		label := func(entry any) string {
-			index, _ := entry.(int)
-			return dropdownModel.label(index)
-		}
-		// Keep full option names readable inside the open list, including its scrollbar.
-		handleSize := design.px(24)
-		trackPadding := design.px(3)
-		entryWidth := actionLabelWidth - handleSize - 2*trackPadding
-		entryLabel := func(entry any) string {
-			return wrapOptionLabel(label(entry), design.Type.Body, entryWidth)
-		}
-		buttonLabel := func(entry any) string {
-			return fitTextToWidth(label(entry), design.Type.Strong, actionLabelWidth)
-		}
-		trackIdle := euiimage.NewNineSliceColor(design.Palette.Border)
-		trackHover := euiimage.NewNineSliceColor(design.Palette.BorderStrong)
-		dropdown := widget.NewListComboButton(
-			widget.ListComboButtonOpts.Entries(entries),
-			widget.ListComboButtonOpts.InitialEntry(initial),
-			widget.ListComboButtonOpts.MaxContentHeight(design.px(148)),
-			widget.ListComboButtonOpts.WidgetOpts(
-				widget.WidgetOpts.MinSize(actionWidth, design.px(32)),
-				widget.WidgetOpts.LayoutData(actionLayout),
-			),
-			widget.ListComboButtonOpts.ButtonParams(&widget.ButtonParams{
-				Image: buttonImages(
-					design.Components.ControlGroup,
-					design.Components.Dropdown,
-					design.Components.Dropdown,
-					design.Components.Dropdown,
-					design.Components.ControlGroup,
-				),
-				TextColor: design.Components.CommandButton.Text,
-				TextFace:  design.Type.Strong,
-				TextPadding: &widget.Insets{
-					Left: design.Space.S, Right: design.Space.S,
-				},
-				TextPosition: &widget.TextPositioning{
-					HTextPosition: widget.TextPositionEnd,
-					VTextPosition: widget.TextPositionCenter,
-				},
-				MinSize: &image.Point{X: actionWidth, Y: design.px(32)},
-			}),
-			widget.ListComboButtonOpts.ListParams(&widget.ListParams{
-				ScrollContainerImage: &widget.ScrollContainerImage{
-					Idle:     design.Components.Dropdown,
-					Disabled: design.Components.Dropdown,
-					Mask:     design.Components.Scroll.Mask,
-				},
-				Slider: &widget.SliderParams{
-					TrackImage: &widget.SliderTrackImage{
-						Idle:     trackIdle,
-						Hover:    trackHover,
-						Disabled: trackIdle,
-					},
-					HandleImage:   design.Components.SliderHandle,
-					MinHandleSize: &handleSize,
-					TrackPadding:  &widget.Insets{Left: trackPadding, Right: trackPadding},
-				},
-				EntryFace: design.Type.Body,
-				EntryColor: &widget.ListEntryColor{
-					Unselected:                 design.Palette.Text,
-					Selected:                   design.Palette.Text,
-					DisabledUnselected:         design.Palette.TextDisabled,
-					DisabledSelected:           design.Palette.TextDisabled,
-					SelectingBackground:        design.Palette.SurfaceHover,
-					SelectedBackground:         design.Palette.AccentSoft,
-					FocusedBackground:          design.Palette.SurfaceHover,
-					SelectingFocusedBackground: design.Palette.AccentSoft,
-					SelectedFocusedBackground:  design.Palette.AccentSoft,
-					DisabledSelectedBackground: design.Palette.Surface,
-				},
-				EntryTextPadding: &widget.Insets{
-					Left:   design.Space.S,
-					Top:    design.Space.XS,
-					Right:  design.Space.S,
-					Bottom: design.Space.XS,
-				},
-				MinSize: &image.Point{X: actionWidth},
-			}),
-			widget.ListComboButtonOpts.EntryLabelFunc(buttonLabel, entryLabel),
-			widget.ListComboButtonOpts.EntrySelectedHandler(
-				func(args *widget.ListComboButtonEntrySelectedEventArgs) {
-					index, ok := args.Entry.(int)
-					if !ok {
-						return
-					}
-					u.owner.buttonHaptic()
-					dropdownModel.apply(index)
-				},
-			),
-		)
+		dropdown := u.newSettingsDropdown(model.dropdown, actionWidth, actionLabelWidth, actionLayout)
 		dropdown.GetWidget().Disabled = model.disabled
 		row.AddChild(dropdown)
 		u.settingsDropdowns = append(u.settingsDropdowns, settingsDropdownBinding{
 			dropdown: dropdown,
-			model:    dropdownModel,
+			model:    model.dropdown,
 		})
 		return row
 	}
