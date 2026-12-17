@@ -261,17 +261,28 @@ func (u *shellUI) buildSettingsRow(
 	}
 
 	if model.action == nil {
-		// A read-only value keeps to the same edge as the controls beside or
-		// under it, which a stretched text widget would otherwise abandon.
-		row.AddChild(widget.NewText(
+		// Match the trailing inset of the neighboring button labels.
+		valueColumn := widget.NewContainer(
+			widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
+			widget.ContainerOpts.WidgetOpts(
+				widget.WidgetOpts.LayoutData(actionLayout),
+				widget.WidgetOpts.MinSize(actionWidth, 0),
+			),
+		)
+		valueColumn.AddChild(widget.NewText(
 			widget.TextOpts.Text(
 				fitTextToWidth(u.owner.tr(model.value), design.Type.Strong, actionLabelWidth),
 				design.Type.Strong,
 				design.Palette.TextMuted,
 			),
 			widget.TextOpts.Position(widget.TextPositionEnd, widget.TextPositionCenter),
-			widget.TextOpts.WidgetOpts(widget.WidgetOpts.LayoutData(actionLayout)),
+			widget.TextOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
+				HorizontalPosition: widget.AnchorLayoutPositionEnd,
+				VerticalPosition:   widget.AnchorLayoutPositionCenter,
+				Padding:            &widget.Insets{Right: design.Components.SubtleButton.Padding.Right},
+			})),
 		))
+		row.AddChild(valueColumn)
 		return row
 	}
 
@@ -289,8 +300,6 @@ func (u *shellUI) buildSettingsRow(
 		},
 	)
 	valueButton.GetWidget().Disabled = model.disabled
-	// Right inset of XS plus the button's own text padding lines the label up
-	// with the Space.M edge used by the static value rows.
 	valueButton.GetWidget().LayoutData = actionLayout
 	row.AddChild(valueButton)
 	return row
