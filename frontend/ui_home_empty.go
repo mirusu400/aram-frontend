@@ -11,19 +11,54 @@ import (
 
 func (u *shellUI) homeEmptyContent(shell *Shell, tab string, folders []string, width int) *widget.Container {
 	design := u.design
+	querying := strings.TrimSpace(shell.homeFilterQuery) != ""
+	scanning := tab == homeTabInstalled && shell.libraryScanning
+	heading := "No recent games"
+	switch {
+	case querying:
+		heading = "No matching games"
+	case tab == homeTabFavorites:
+		heading = "No favorite games"
+	case scanning:
+		heading = "Scanning library…"
+	case tab == homeTabInstalled:
+		heading = "No games in your library"
+	}
+
 	content := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
 			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
-			widget.RowLayoutOpts.Spacing(design.Space.M),
+			widget.RowLayoutOpts.Spacing(design.Space.S),
+			widget.RowLayoutOpts.Padding(&widget.Insets{Top: design.Space.M, Bottom: design.Space.M}),
 		)),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
 			HorizontalPosition: widget.AnchorLayoutPositionCenter,
 			VerticalPosition:   widget.AnchorLayoutPositionCenter,
 		})),
 	)
-	content.AddChild(homeText(homeEmptyMessage(shell, tab, folders, shell.libraryScanning),
-		design.Type.Body, u.design.Palette.TextMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
-		max(1, width-design.px(64))))
+	icon := drawModernIconAtScale("open", design.Palette.Accent, design.Scale)
+	tile := widget.NewContainer(
+		widget.ContainerOpts.BackgroundImage(design.Components.ControlGroup),
+		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
+		widget.ContainerOpts.WidgetOpts(
+			widget.WidgetOpts.MinSize(design.px(44), design.px(44)),
+			widget.WidgetOpts.LayoutData(widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}),
+		),
+	)
+	tile.AddChild(widget.NewGraphic(widget.GraphicOpts.Image(icon),
+		widget.GraphicOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
+			HorizontalPosition: widget.AnchorLayoutPositionCenter,
+			VerticalPosition:   widget.AnchorLayoutPositionCenter,
+		})),
+	))
+	textWidth := max(1, min(design.px(420), width-2*design.Space.L))
+	content.AddChild(tile, homeText(shell.tr(heading), design.Type.Heading, design.Palette.Text,
+		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, textWidth))
+	message := homeEmptyMessage(shell, tab, folders, scanning)
+	if message != "" {
+		content.AddChild(homeText(message, design.Type.Body, design.Palette.TextMuted,
+			widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, textWidth))
+	}
 	addButton := func(id, label string, primary bool, action func()) {
 		style := design.Components.SubtleButton
 		if primary {
@@ -33,24 +68,15 @@ func (u *shellUI) homeEmptyContent(shell *Shell, tab string, folders []string, w
 			min(design.px(260), max(1, width-design.px(64))),
 			max(design.px(44), style.MinHeight), widget.TextPositionCenter, action)
 		button.GetWidget().CustomData = id
-		if id == "home.add_folder" && !platformLibraryFolderPickerAvailable() {
-			button.GetWidget().Disabled = true
-		}
 		button.GetWidget().LayoutData = widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}
 		content.AddChild(button)
 	}
-	if strings.TrimSpace(shell.homeFilterQuery) != "" {
+	if querying {
 		addButton("home.clear_search", "Clear search", true, func() { u.clearHomeSearch(shell) })
-	} else if !shell.libraryScanning {
+	} else if !scanning {
 		addButton("file.open", "Open game file", true, shell.chooseFile)
-		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
-			return content
-		}
-		addButton("home.add_folder", "Add game folder", false, shell.chooseLibraryFolder)
-		if !platformLibraryFolderPickerAvailable() {
-			content.AddChild(homeText(shell.tr("In the browser, open individual game files instead of folders."),
-				design.Type.Caption, u.design.Palette.TextMuted, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter},
-				max(1, width-design.px(64))))
+		if tab != homeTabInstalled && platformLibraryFolderPickerAvailable() {
+			addButton("home.add_folder", "Add game folder", false, shell.chooseLibraryFolder)
 		}
 	}
 	return content

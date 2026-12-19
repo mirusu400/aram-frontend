@@ -18,6 +18,10 @@ func (s *Shell) drawWorkspace(screen *ebiten.Image) {
 	if s.design != nil {
 		palette = s.design.Palette
 	}
+	if s.showHomeSurface() {
+		s.guestPointerMap = guestPointerMapping{}
+		return
+	}
 	bounds := screen.Bounds()
 	viewport := s.guestViewportRect(bounds.Dx(), bounds.Dy())
 	viewportPanel := image.Rect(

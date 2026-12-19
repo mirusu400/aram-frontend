@@ -1,11 +1,6 @@
 package frontend
 
-import (
-	"image/color"
-	"time"
-
-	euiimage "github.com/ebitenui/ebitenui/image"
-)
+import "time"
 
 // Home launcher selection and navigation. Selection is driven both by mouse
 // clicks (onHomeRowClicked) and by directional/confirm input the Shell forwards
@@ -45,10 +40,10 @@ func (u *shellUI) highlightHomeRow(path string) {
 		return
 	}
 	if previous, ok := u.homeRowContainers[u.homeSelectedPath]; ok {
-		previous.SetBackgroundImage(euiimage.NewNineSliceColor(color.Transparent))
+		previous.SetBackgroundImage(u.homeRowIdle)
 	}
 	if current, ok := u.homeRowContainers[path]; ok {
-		current.SetBackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.AccentSoft))
+		current.SetBackgroundImage(u.homeRowActive)
 	}
 	u.homeSelectedPath = path
 	enabled := path != ""
@@ -127,12 +122,11 @@ func (u *shellUI) scrollHomeToIndex(index int) {
 		return
 	}
 	viewHeight := float64(u.homeScroll.ViewRect().Dy())
-	rowHeight := homeRowHeight
-	if u.design != nil {
-		rowHeight = u.design.px(homeRowHeight)
-	}
-	rowTop := float64(index * rowHeight)
-	rowBottom := rowTop + float64(rowHeight)
+	row := u.homeRowContainers[u.homeRowPaths[index]]
+	content := u.homeScroll.ContentRect()
+	bounds := row.GetWidget().Rect
+	rowTop := float64(bounds.Min.Y - content.Min.Y)
+	rowBottom := rowTop + float64(bounds.Dy())
 	top := u.homeScroll.ScrollTop * overflow
 	if rowTop < top {
 		top = rowTop

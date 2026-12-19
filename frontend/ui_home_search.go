@@ -1,97 +1,89 @@
 package frontend
 
-import "github.com/ebitenui/ebitenui/widget"
+import (
+	"image"
+	"math"
 
-// Home launcher search row (field + clear button). It lives outside
-// rebuildHomeContent's teardown-and-rebuild cycle (ui_home.go): homeContainer
-// holds exactly two persistent children — this row, created once, and
-// homeBody, the sub-container rebuildHomeContent freely tears down and
-// repopulates. Typing a character narrows the list (shell.setHomeFilter →
-// homeTabEntries), which changes homeSignature and triggers a rebuild of
-// homeBody only, so the field's own IME session and focus are never disturbed
-// by it. Ctrl+F / "/" focus the field without a mouse (see handleShortcuts
-// in shell.go and focusHomeSearch in shell_library.go).
+	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"image/color"
+)
 
-// homeSearchBarHeight is the fixed footprint of the search field, including
-// its own top/bottom padding; homeBody's top padding is offset by exactly
-// this much so the two never overlap.
-const homeSearchBarHeight = 40
+const (
+	homeHeaderHeight      = 52
+	homeSearchBarHeight   = 52
+	homeSearchFieldHeight = 44
+)
 
-// homeSearchFieldHeight is the search field's own height, before the
-// homeSearchBarHeight row's top/bottom padding.
-const homeSearchFieldHeight = homeSearchBarHeight - 12
-
-// ensureHomeChrome lazily builds the persistent search row (field + clear
-// button) and the homeBody wrapper the first time Home is shown, and is a
-// no-op afterward.
+// The search field and its clear button survive result rebuilds and window
+// resizes so changing the query preserves focus and the current IME session.
 func (u *shellUI) ensureHomeChrome(shell *Shell) {
 	if u.homeBody != nil {
 		return
 	}
 	design := u.design
-	// RowLayoutData.Stretch only stretches the cross axis (ebitenui), which
-	// for a horizontal row is height, not width — so the field and button are
-	// each positioned directly in homeContainer's AnchorLayout instead: the
-	// field stretches horizontally with its right edge held clear of the
-	// button's reserved width, and the button anchors to that same edge.
+	u.homeRowIdle = roundedNineSlice(design.Palette.SurfaceRaised, color.NRGBA{}, design.Radius.Small, 0)
+	u.homeRowActive = roundedNineSlice(design.Palette.AccentSoft, design.Palette.Accent, design.Radius.Small, design.px(1))
+
+	u.homeHeading = design.text(shell.tr("Games"), design.Type.Display, design.Palette.Text, widget.AnchorLayoutData{
+		Padding: &widget.Insets{Top: design.Space.XS},
+	})
+	u.homeFileButton = design.button(shell.tr("Open game file"), design.Components.PrimaryButton, design.Type.Strong,
+		0, design.px(homeSearchFieldHeight), widget.TextPositionCenter, shell.chooseFile)
+	u.homeFileButton.GetWidget().CustomData = "file.open"
+
 	u.homeSearchInput = newIMETextInput(design, imeTextInputConfig{
 		Placeholder: shell.tr("Search titles"),
 		Text:        shell.homeFilterQuery,
 		MinHeight:   design.px(homeSearchFieldHeight),
-		LayoutData: widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionStart,
-			StretchHorizontal:  true,
-			Padding: &widget.Insets{
-				Left:  design.px(22),
-				Right: design.px(22+homeSearchFieldHeight) + design.Space.XS,
-				Top:   design.px(6),
-			},
-		},
-		Changed: func(value string) {
-			shell.setHomeFilter(value)
-		},
+		Changed:     shell.setHomeFilter,
 	})
 	u.homeSearchInput.searchViewport = shell.viewportSize
-	u.homeContainer.AddChild(u.homeSearchInput)
 
-	clearButton := design.button(
-		"×",
-		design.Components.SubtleButton,
-		design.Type.Strong,
-		design.px(homeSearchFieldHeight),
-		design.px(homeSearchFieldHeight),
-		widget.TextPositionCenter,
-		func() { u.clearHomeSearch(shell) },
-	)
-	clearButton.GetWidget().LayoutData = widget.AnchorLayoutData{
-		HorizontalPosition: widget.AnchorLayoutPositionEnd,
-		VerticalPosition:   widget.AnchorLayoutPositionStart,
-		Padding:            &widget.Insets{Right: design.px(22), Top: design.px(6)},
-	}
-	u.homeContainer.AddChild(clearButton)
+	u.homeClearButton = design.button("×", design.Components.TouchButton, design.Type.Strong,
+		design.px(homeSearchFieldHeight), design.px(homeSearchFieldHeight), widget.TextPositionCenter,
+		func() { u.clearHomeSearch(shell) })
+	u.homeClearButton.GetWidget().CustomData = "home:clear-search"
 
-	u.homeBody = widget.NewContainer(
-		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionStart,
-			StretchHorizontal:  true,
-			StretchVertical:    true,
-			Padding:            &widget.Insets{Top: design.px(homeSearchBarHeight)},
-		})),
-	)
-	u.homeContainer.AddChild(u.homeBody)
+	u.homeBody = widget.NewContainer(widget.ContainerOpts.Layout(widget.NewAnchorLayout()))
+	u.homeContainer.AddChild(u.homeHeading, u.homeFileButton, u.homeSearchInput, u.homeClearButton, u.homeBody)
 }
 
-// clearHomeSearch empties the search field and its filter. It is the search
-// row's clear (×) button action, factored out so it is testable without a
-// real button click.
+func (u *shellUI) layoutHomeChrome(rect image.Rectangle, hasGames bool) int {
+	design := u.design
+	showHeading := rect.Dy() >= design.px(235)
+	header := 0
+	if showHeading {
+		header = design.px(homeHeaderHeight)
+	}
+	u.homeHeading.GetWidget().SetVisibility(visibility(showHeading))
+	fileWidth, _ := text.Measure(u.owner.tr("Open game file"), *design.Type.Strong, 0)
+	headingWidth, _ := text.Measure(u.owner.tr("Games"), *design.Type.Display, 0)
+	needed := int(math.Ceil(headingWidth+fileWidth)) + design.Components.PrimaryButton.Padding.Dx() + design.Space.M
+	u.homeFileButton.GetWidget().SetVisibility(visibility(showHeading && hasGames && rect.Dx() >= needed))
+	u.homeFileButton.GetWidget().LayoutData = widget.AnchorLayoutData{
+		HorizontalPosition: widget.AnchorLayoutPositionEnd,
+	}
+	fieldWidth := design.px(homeSearchFieldHeight)
+	u.homeSearchInput.GetWidget().LayoutData = widget.AnchorLayoutData{
+		StretchHorizontal: true,
+		Padding:           &widget.Insets{Top: header, Right: fieldWidth + design.Space.XS},
+	}
+	u.homeClearButton.GetWidget().LayoutData = widget.AnchorLayoutData{
+		HorizontalPosition: widget.AnchorLayoutPositionEnd,
+		Padding:            &widget.Insets{Top: header},
+	}
+	u.homeBody.GetWidget().LayoutData = widget.AnchorLayoutData{
+		StretchHorizontal: true,
+		StretchVertical:   true,
+		Padding:           &widget.Insets{Top: header + design.px(homeSearchBarHeight)},
+	}
+	return header
+}
+
 func (u *shellUI) clearHomeSearch(shell *Shell) {
 	if u.homeSearchInput != nil {
 		u.homeSearchInput.dismissNativeSearch()
-		// SetText alone would not notify Changed (it treats the value as
-		// already current), so the filter is cleared explicitly too.
 		u.homeSearchInput.SetText("")
 	}
 	shell.setHomeFilter("")

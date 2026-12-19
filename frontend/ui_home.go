@@ -23,17 +23,16 @@ var homeIconPalette = []color.NRGBA{
 }
 
 const (
-	homeTabBarHeight      = 46
+	homeLauncherMaxWidth  = 760
+	homeTabBarHeight      = 44
 	homeSoftkeyHeight     = 44
 	homeShortcutRowHeight = 32
-	homeRowHeight         = 44
-	homeIconSize          = 26
+	homeRowHeight         = 52
+	homeIconSize          = 32
 	homeMaxFolderChips    = 3
 )
 
-// homeRow is one launcher list entry, with its 1-based position and star state.
 type homeRow struct {
-	number   int
 	path     string
 	name     string
 	favorite bool
@@ -58,7 +57,7 @@ func (u *shellUI) syncHomeSurface(shell *Shell) {
 	u.homeContainer.GetWidget().SetVisibility(widget.Visibility_Show)
 	u.ensureHomeChrome(shell)
 
-	rect := shell.guestViewportRect(u.viewportWidth, u.viewportHeight)
+	rect := homeLauncherRect(shell.guestViewportRect(u.viewportWidth, u.viewportHeight), u.design)
 	u.homeContainer.GetWidget().LayoutData = widget.AnchorLayoutData{
 		StretchHorizontal: true,
 		StretchVertical:   true,
@@ -81,41 +80,33 @@ func (u *shellUI) syncHomeSurface(shell *Shell) {
 		return
 	}
 	u.homeSignature = signature
-	u.rebuildHomeContent(shell, tab, entries, folders, rect)
+	headerHeight := u.layoutHomeChrome(rect, len(entries) > 0)
+	u.rebuildHomeContent(shell, tab, entries, folders, rect, headerHeight)
+	u.ui.Container.RequestRelayout()
 }
 
-// rebuildHomeContent replaces the launcher widgets inside homeBody, the
-// rebuilt sub-container below the persistent search field (see
-// ensureHomeChrome in ui_home_search.go) — so typing in the search box never
-// tears down and recreates its own IME session.
-func (u *shellUI) rebuildHomeContent(
-	shell *Shell,
-	tab string,
-	entries []LibraryEntry,
-	folders []string,
-	rect image.Rectangle,
-) {
+func homeLauncherRect(area image.Rectangle, design *ARAMDesignSystem) image.Rectangle {
+	width := min(area.Dx(), design.px(homeLauncherMaxWidth))
+	left := area.Min.X + (area.Dx()-width)/2
+	vertical := min(design.Space.L, max(0, (area.Dy()-design.px(320))/12))
+	return image.Rect(left, area.Min.Y+vertical, left+width, area.Max.Y-vertical)
+}
+
+// Rebuild the results independently of the persistent search field and its IME session.
+func (u *shellUI) rebuildHomeContent(shell *Shell, tab string, entries []LibraryEntry, folders []string, rect image.Rectangle, headerHeight int) {
 	u.homeBody.RemoveChildren()
 	u.homeLastClickPath = ""
 	u.homeRowContainers = make(map[string]*widget.Container)
 	u.homeRowPaths = u.homeRowPaths[:0]
 
 	rows := make([]homeRow, 0, len(entries))
-	for index, entry := range entries {
+	for _, entry := range entries {
 		rows = append(rows, homeRow{
-			number:   index + 1,
 			path:     entry.Path,
 			name:     entry.Name,
 			favorite: shell.settings.isFavorite(entry.Path),
 		})
 	}
-
-	installed := tab == homeTabInstalled && (platformLibraryFolderPickerAvailable() || !platformUsesTouchLayout())
-	contentTop := u.design.px(homeTabBarHeight + 6)
-	if installed {
-		contentTop = u.design.px(homeTabBarHeight + homeSoftkeyHeight)
-	}
-
 	selectedPath := u.homeSelectedPath
 	if !homeContainsPath(rows, selectedPath) {
 		selectedPath = ""
@@ -125,141 +116,131 @@ func (u *shellUI) rebuildHomeContent(
 	}
 	u.homeSelectedPath = selectedPath
 
-	u.homeBody.AddChild(u.homeTabBar(shell, tab))
-	u.homeBody.AddChild(u.homeDivider(homeTabBarHeight))
-	if installed {
-		u.homeBody.AddChild(u.homeFolderBar(shell, folders))
-		if len(folders) > 0 {
-			contentTop += u.design.px(32)
-			u.homeBody.AddChild(homeText(shell.tr("Games in these folders appear here."),
-				u.design.Type.Caption, u.design.Palette.TextMuted,
-				widget.AnchorLayoutData{
-					Padding: &widget.Insets{Left: u.design.px(22), Top: u.design.px(homeTabBarHeight + homeSoftkeyHeight)},
-				}, max(1, rect.Dx()-u.design.px(44))))
-		}
-	}
-
-	u.homeBody.AddChild(u.homeRowScroll(shell, rows, contentTop, selectedPath))
-
-	if !platformUsesTouchLayout() {
+	design := u.design
+	u.homeBody.AddChild(u.homeTabBar(shell, tab, rect.Dx()))
+	bottom := 0
+	u.homeOpenButton, u.homeFavButton, u.homeShortcutButton = nil, nil, nil
+	if !platformUsesTouchLayout() && len(rows) > 0 {
+		bottom = design.px(homeBottomBarHeight()) + design.Space.S
 		u.homeBody.AddChild(u.homeSoftkeyBar(shell, selectedPath))
 	}
+	top := design.px(homeTabBarHeight) + design.Space.S
+	u.homeBody.AddChild(widget.NewContainer(
+		widget.ContainerOpts.BackgroundImage(design.Components.Surface),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
+			StretchHorizontal: true, StretchVertical: true,
+			Padding: &widget.Insets{Top: top, Bottom: bottom},
+		})),
+	))
+	inset := design.Space.S
+	layout := widget.Insets{Left: inset, Right: inset, Top: top + inset, Bottom: bottom + inset}
+	width := max(1, rect.Dx()-layout.Left-layout.Right)
+	height := max(1, rect.Dy()-headerHeight-design.px(homeSearchBarHeight)-layout.Top-layout.Bottom)
+	u.homeBody.AddChild(u.homeRowScroll(shell, tab, rows, folders, layout, width, height, selectedPath))
 }
 
-// homeTabBar builds the green-underlined tab strip.
-func (u *shellUI) homeTabBar(shell *Shell, active string) *widget.Container {
+func (u *shellUI) homeTabBar(shell *Shell, active string, width int) *widget.Container {
+	design := u.design
+	tabs := shell.homeTabs()
+	cellWidth := max(1, (min(width, design.px(390))-design.Space.XS*(len(tabs)-1))/len(tabs))
 	bar := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
-			widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
-			widget.RowLayoutOpts.Spacing(u.design.px(28)),
-			widget.RowLayoutOpts.Padding(&widget.Insets{Left: u.design.px(22), Top: u.design.px(6)}),
+			widget.RowLayoutOpts.Spacing(design.Space.XS),
 		)),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionStart,
-		})),
 	)
 	labels := map[string]string{
-		homeTabRecent:    shell.tr("Recent"),
-		homeTabInstalled: shell.tr("Library"),
-		homeTabFavorites: shell.tr("Favorites"),
+		homeTabRecent:    "Recent",
+		homeTabInstalled: "Library",
+		homeTabFavorites: "Favorites",
 	}
-	for _, tab := range shell.homeTabs() {
-		bar.AddChild(u.homeTabCell(shell, tab, labels[tab], tab == active))
+	for _, tab := range tabs {
+		style := design.Components.SubtleButton
+		style.Padding = widget.Insets{Left: design.Space.XS, Right: design.Space.XS}
+		if tab == active {
+			images := *style.Image
+			images.Idle = u.homeRowActive
+			style.Image = &images
+			style.Text = buttonTextColors(design.Palette.Text, design.Palette.Text, design.Palette.Text, design.Palette.TextDisabled)
+		}
+		label := fitTextToWidth(shell.tr(labels[tab]), design.Type.Strong, max(1, cellWidth-2*design.Space.XS))
+		button := design.button(label, style, design.Type.Strong, cellWidth, design.px(homeTabBarHeight),
+			widget.TextPositionCenter, func() { shell.setHomeTab(tab) })
+		button.GetWidget().CustomData = "home:tab:" + tab
+		bar.AddChild(button)
 	}
 	return bar
 }
 
-// homeTabCell is one tab: a label over a green underline shown only when active.
-func (u *shellUI) homeTabCell(shell *Shell, tab, label string, active bool) *widget.Container {
-	textColor := u.design.Palette.TextMuted
-	underline := color.NRGBA{}
-	if active {
-		textColor = u.design.Palette.Accent
-		underline = u.design.Palette.Accent
-	}
-	tabName := tab
-	cell := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(color.NRGBA{})),
-		widget.ContainerOpts.Layout(widget.NewRowLayout(
-			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
-			widget.RowLayoutOpts.Spacing(u.design.px(6)),
-		)),
-		widget.ContainerOpts.WidgetOpts(
-			widget.WidgetOpts.MouseButtonClickedHandler(func(args *widget.WidgetMouseButtonClickedEventArgs) {
-				if args.Button == ebiten.MouseButtonLeft {
-					shell.setHomeTab(tabName)
-				}
-			}),
-		),
-	)
-	cell.AddChild(homeText(label, u.design.Type.Strong, textColor,
-		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
-	cell.AddChild(widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(underline)),
-		widget.ContainerOpts.WidgetOpts(
-			widget.WidgetOpts.MinSize(u.design.px(48), u.design.px(3)),
-			widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true}),
-		),
-	))
-	return cell
-}
-
-// homeFolderBar builds the Installed-tab controls: add a scan root plus a
-// removable chip per configured root.
-func (u *shellUI) homeFolderBar(shell *Shell, folders []string) *widget.Container {
+func (u *shellUI) homeFolderBar(shell *Shell, folders []string, width int) *widget.Container {
+	design := u.design
 	bar := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
-			widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
-			widget.RowLayoutOpts.Spacing(u.design.px(10)),
-			widget.RowLayoutOpts.Padding(&widget.Insets{Left: u.design.px(22), Top: u.design.px(homeTabBarHeight + 8)}),
+			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
+			widget.RowLayoutOpts.Spacing(design.Space.XS),
 		)),
-		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionStart,
-		})),
+		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true})),
 	)
-	addFolder := homeFlatButton(u, "+ "+shell.tr("Add folder"), u.design.Palette.Accent, func() {
-		shell.chooseLibraryFolder()
-	})
+	height := design.px(homeTabBarHeight)
+	addFolder := design.button("+ "+shell.tr("Add folder"), design.Components.TouchButton, design.Type.Strong,
+		0, height, widget.TextPositionCenter, shell.chooseLibraryFolder)
 	addFolder.GetWidget().Disabled = !platformLibraryFolderPickerAvailable()
 	bar.AddChild(addFolder)
-	for shown, folder := range folders {
-		if shown >= homeMaxFolderChips {
-			bar.AddChild(homeText(shell.trf("+%d", len(folders)-homeMaxFolderChips),
-				u.design.Type.Caption, u.design.Palette.TextMuted,
-				widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
-			break
-		}
-		target := folder
-		bar.AddChild(homeFlatButton(u, "x "+shorten(filepath.Base(folder), 16), u.design.Palette.TextMuted, func() {
-			shell.removeLibraryFolderPath(target)
-		}))
+	if len(folders) == 0 {
+		return bar
 	}
+
+	chips := widget.NewContainer(widget.ContainerOpts.Layout(widget.NewRowLayout(
+		widget.RowLayoutOpts.Spacing(design.Space.XS),
+	)))
+	shown := min(len(folders), homeMaxFolderChips)
+	overflow := len(folders) - shown
+	chipWidth := min(design.px(172), (width-design.Space.XS*(shown-1))/shown)
+	if overflow > 0 {
+		chipWidth = (min(width, design.px(540)) - design.px(36) - design.Space.XS*shown) / shown
+	}
+	style := design.Components.SubtleButton
+	style.Padding = widget.Insets{Left: design.Space.XS, Right: design.Space.XS}
+	for _, folder := range folders[:shown] {
+		label := fitTextToWidth("× "+filepath.Base(folder), design.Type.Body, max(1, chipWidth-2*design.Space.XS))
+		chips.AddChild(design.button(label, style, design.Type.Body, chipWidth, height, widget.TextPositionCenter,
+			func() { shell.removeLibraryFolderPath(folder) }))
+	}
+	if overflow > 0 {
+		chips.AddChild(design.text(fmt.Sprintf("+%d", overflow), design.Type.Caption, design.Palette.TextMuted,
+			widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}))
+	}
+	bar.AddChild(chips)
 	return bar
 }
 
-// homeRowScroll builds the scrollable numbered title list.
-func (u *shellUI) homeRowScroll(shell *Shell, rows []homeRow, top int, selectedPath string) *widget.ScrollContainer {
+func (u *shellUI) homeRowScroll(shell *Shell, tab string, rows []homeRow, folders []string, layout widget.Insets, width, height int, selectedPath string) *widget.ScrollContainer {
 	content := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
 			widget.RowLayoutOpts.Direction(widget.DirectionVertical),
+			widget.RowLayoutOpts.Spacing(u.design.Space.XS),
 		)),
 	)
+	if tab == homeTabInstalled && (platformLibraryFolderPickerAvailable() || !platformUsesTouchLayout()) {
+		folderBar := u.homeFolderBar(shell, folders, width)
+		content.AddChild(folderBar)
+		height -= u.design.px(homeTabBarHeight) + u.design.Space.XS
+		if len(folders) > 0 {
+			height -= u.design.px(homeTabBarHeight) + u.design.Space.XS
+		}
+	}
 	for _, row := range rows {
-		content.AddChild(u.homeRowWidget(shell, row, row.path == selectedPath))
+		content.AddChild(u.homeRowWidget(shell, row, width, row.path == selectedPath))
 		u.homeRowPaths = append(u.homeRowPaths, row.path)
 	}
 	if len(rows) == 0 {
-		area := shell.guestViewportRect(u.viewportWidth, u.viewportHeight)
 		empty := widget.NewContainer(
 			widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
 			widget.ContainerOpts.WidgetOpts(
-				widget.WidgetOpts.MinSize(0, max(1, area.Dy()-u.design.px(homeSearchBarHeight+homeBottomBarHeight())-top)),
+				widget.WidgetOpts.MinSize(0, max(1, height)),
 				widget.WidgetOpts.LayoutData(widget.RowLayoutData{Stretch: true}),
 			),
 		)
-		empty.AddChild(u.homeEmptyContent(shell, shell.homeTab, shell.homeLibraryFolders(), area.Dx()))
+		empty.AddChild(u.homeEmptyContent(shell, tab, folders, width))
 		content.AddChild(empty)
 	}
 	var scroll *widget.ScrollContainer
@@ -267,14 +248,14 @@ func (u *shellUI) homeRowScroll(shell *Shell, rows []homeRow, top int, selectedP
 		widget.ScrollContainerOpts.Content(content),
 		widget.ScrollContainerOpts.StretchContentWidth(),
 		widget.ScrollContainerOpts.Image(&widget.ScrollContainerImage{
-			Idle: euiimage.NewNineSliceColor(color.NRGBA{}),
-			Mask: euiimage.NewNineSliceColor(color.NRGBA{0xff, 0xff, 0xff, 0xff}),
+			Idle: euiimage.NewNineSliceColor(color.Transparent),
+			Mask: u.design.Components.Scroll.Mask,
 		}),
 		widget.ScrollContainerOpts.WidgetOpts(
 			widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
 				StretchHorizontal: true,
 				StretchVertical:   true,
-				Padding:           &widget.Insets{Top: top, Bottom: u.design.px(homeBottomBarHeight())},
+				Padding:           &layout,
 			}),
 			widget.WidgetOpts.ScrolledHandler(func(args *widget.WidgetScrolledEventArgs) {
 				scrollContainerByWheel(scroll, args.Y)
@@ -285,11 +266,10 @@ func (u *shellUI) homeRowScroll(shell *Shell, rows []homeRow, top int, selectedP
 	return scroll
 }
 
-// homeRowWidget is one clickable title row: number, colored tile, name, star.
-func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widget.Container {
-	background := euiimage.NewNineSliceColor(color.NRGBA{})
+func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, width int, selected bool) *widget.Container {
+	background := u.homeRowIdle
 	if selected {
-		background = euiimage.NewNineSliceColor(u.design.Palette.AccentSoft)
+		background = u.homeRowActive
 	}
 	path := row.path
 	actionWidth := 0
@@ -311,29 +291,23 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 	)
 	u.homeRowContainers[path] = container
 
+	design := u.design
 	left := widget.NewContainer(
 		widget.ContainerOpts.Layout(widget.NewRowLayout(
-			widget.RowLayoutOpts.Direction(widget.DirectionHorizontal),
-			widget.RowLayoutOpts.Spacing(u.design.px(12)),
-			widget.RowLayoutOpts.Padding(&widget.Insets{Left: u.design.px(22)}),
+			widget.RowLayoutOpts.Spacing(design.Space.M),
+			widget.RowLayoutOpts.Padding(&widget.Insets{Left: design.Space.M}),
 		)),
 		widget.ContainerOpts.WidgetOpts(widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
-			HorizontalPosition: widget.AnchorLayoutPositionStart,
-			VerticalPosition:   widget.AnchorLayoutPositionCenter,
+			VerticalPosition: widget.AnchorLayoutPositionCenter,
 		})),
 	)
-	number := homeText(fmt.Sprintf("%02d", row.number), u.design.Type.Strong, u.design.Palette.TextMuted,
-		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0)
-	number.GetWidget().MinWidth = u.design.px(26)
-	left.AddChild(number)
-	left.AddChild(u.homeIconWidget(shell, row.path, row.name))
-	title := shorten(row.name, 48)
-	if actionWidth > 0 {
-		width := shell.guestViewportRect(u.viewportWidth, u.viewportHeight).Dx()
-		title = fitTextToWidth(title, u.design.Type.Body, max(1, width-u.design.px(22+26+homeIconSize+24+24)-actionWidth))
+	titleWidth := width - design.px(homeIconSize) - 3*design.Space.M - actionWidth
+	if row.favorite {
+		titleWidth -= design.px(16) + design.Space.S
 	}
-	left.AddChild(homeText(title, u.design.Type.Body, u.design.Palette.Text,
-		widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
+	left.AddChild(u.homeIconWidget(shell, row.path, row.name))
+	left.AddChild(homeText(fitTextToWidth(row.name, design.Type.Body, max(1, titleWidth)),
+		design.Type.Body, design.Palette.Text, widget.RowLayoutData{Position: widget.RowLayoutPositionCenter}, 0))
 	container.AddChild(left)
 
 	if row.favorite {
@@ -355,10 +329,7 @@ func (u *shellUI) homeRowWidget(shell *Shell, row homeRow, selected bool) *widge
 			u.homeActionsIcon = &widget.GraphicImage{Idle: icon, Pressed: icon}
 		}
 		more := widget.NewButton(
-			widget.ButtonOpts.Image(&widget.ButtonImage{
-				Idle:    euiimage.NewNineSliceColor(color.NRGBA{}),
-				Pressed: euiimage.NewNineSliceColor(u.design.Palette.AccentSoft),
-			}),
+			widget.ButtonOpts.Image(design.Components.SubtleButton.Image),
 			widget.ButtonOpts.Graphic(u.homeActionsIcon),
 			widget.ButtonOpts.ClickedHandler(func(*widget.ButtonClickedEventArgs) {
 				shell.buttonHaptic()
@@ -397,20 +368,16 @@ func (u *shellUI) openHomeRowActions(shell *Shell, row homeRow) {
 }
 
 func homeBottomBarHeight() int {
-	if platformUsesTouchLayout() {
-		return 0
-	}
 	if currentNativeShortcutHost() != nil {
 		return homeSoftkeyHeight + homeShortcutRowHeight
 	}
 	return homeSoftkeyHeight
 }
 
-// homeSoftkeyBar keeps the long shortcut action above Favorite and Open so it
-// remains readable on narrow phones.
+// Keep the shortcut on its own line when a native host provides it.
 func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Container {
 	bar := widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.Surface)),
+		widget.ContainerOpts.BackgroundImage(u.design.Components.ControlGroup),
 		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
 		widget.ContainerOpts.WidgetOpts(
 			widget.WidgetOpts.MinSize(0, u.design.px(homeBottomBarHeight())),
@@ -459,9 +426,8 @@ func (u *shellUI) homeSoftkeyBar(shell *Shell, selectedPath string) *widget.Cont
 		u.homeShortcutButton = nil
 	}
 
-	open := homeFlatButton(u, shell.tr("Open"), u.design.Palette.Accent, func() {
-		shell.homeOpenPath(u.homeSelectedPath)
-	})
+	open := u.design.button(shell.tr("Open"), u.design.Components.PrimaryButton, u.design.Type.Strong,
+		u.design.px(104), u.design.px(36), widget.TextPositionCenter, func() { shell.homeOpenPath(u.homeSelectedPath) })
 	open.GetWidget().Disabled = selectedPath == ""
 	open.GetWidget().LayoutData = widget.AnchorLayoutData{
 		HorizontalPosition: widget.AnchorLayoutPositionEnd,
@@ -510,22 +476,6 @@ func homeFlatButton(u *shellUI, label string, textColor color.NRGBA, clicked fun
 	)
 }
 
-func (u *shellUI) homeDivider(top int) *widget.Container {
-	scale := u.design.Scale
-	return widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(u.design.Palette.Border)),
-		widget.ContainerOpts.WidgetOpts(
-			widget.WidgetOpts.MinSize(0, scaledPixels(1, scale)),
-			widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
-				HorizontalPosition: widget.AnchorLayoutPositionStart,
-				VerticalPosition:   widget.AnchorLayoutPositionStart,
-				StretchHorizontal:  true,
-				Padding:            &widget.Insets{Top: scaledPixels(top, scale)},
-			}),
-		),
-	)
-}
-
 func homeIconColor(path string) color.NRGBA {
 	hasher := fnv.New32a()
 	_, _ = hasher.Write([]byte(path))
@@ -569,7 +519,7 @@ func homeIconPlaceholder(design *ARAMDesignSystem, path, name string) *ebiten.Im
 	face := design.Type.Strong
 	bounds := tile.Bounds()
 	top := centeredTextTop(face, bounds, 0)
-	drawCenteredText(tile, letter, face, color.NRGBA{0xff, 0xff, 0xff, 0xff}, bounds, top)
+	drawCenteredText(tile, letter, face, color.NRGBA{0x16, 0x1b, 0x25, 0xff}, bounds, top)
 	return tile
 }
 
@@ -616,43 +566,35 @@ func homeContainsPath(rows []homeRow, path string) bool {
 	return false
 }
 
-// homeEmptyMessage explains an empty tab, or an active search filter that
-// matched nothing (checked first: an empty Installed tab with a filter typed
-// should explain the filter, not tell the user to add a library folder).
+// homeEmptyMessage supplies optional guidance below the empty-state heading.
 func homeEmptyMessage(shell *Shell, tab string, folders []string, scanning bool) string {
-	if query := strings.TrimSpace(shell.homeFilterQuery); query != "" {
-		return shell.trf("No titles match “%s”.", query)
+	if strings.TrimSpace(shell.homeFilterQuery) != "" {
+		return ""
 	}
 	switch tab {
 	case homeTabInstalled:
-		if scanning {
-			return shell.tr("Scanning library…")
+		if scanning || len(folders) > 0 {
+			return ""
 		}
-		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
-			return shell.tr("Open a game file to start playing.")
+		if platformLibraryFolderPickerAvailable() {
+			return shell.tr("Add a folder to scan it for games.")
 		}
-		if len(folders) == 0 {
-			return shell.tr("Add your game folder to build your library.")
-		}
-		return shell.tr("No games found in your library folders. Open a game file or add another folder.")
 	case homeTabFavorites:
 		if platformUsesTouchLayout() {
 			return shell.tr("Open a title’s menu to add it to favorites.")
 		}
-		return shell.tr("No favorites yet. Star a title to keep it here.")
+		return shell.tr("Star a game to keep it here.")
 	default:
-		if platformUsesTouchLayout() && !platformLibraryFolderPickerAvailable() {
-			return shell.tr("Open a game file to start playing.")
-		}
-		return shell.tr("Open a game file to start playing, or add a folder to your library.")
+		return shell.tr("Games you open appear here.")
 	}
+	return ""
 }
 
 // homeSignature encodes everything the surface renders so a rebuild happens only
 // when something visible changes.
 func homeSignature(shell *Shell, tab string, rect image.Rectangle, entries []LibraryEntry, folders []string) string {
 	builder := make([]byte, 0, 128)
-	builder = fmt.Appendf(builder, "home|%dx%d|%s|scan=%t|", rect.Dx(), rect.Dy(), tab, shell.libraryScanning)
+	builder = fmt.Appendf(builder, "home|%v|%s|scan=%t|", rect, tab, shell.libraryScanning)
 	if len(entries) == 0 {
 		builder = fmt.Appendf(builder, "query=%q|", strings.TrimSpace(shell.homeFilterQuery))
 	}
@@ -666,6 +608,8 @@ func homeSignature(shell *Shell, tab string, rect image.Rectangle, entries []Lib
 	builder = append(builder, '|')
 	for _, entry := range entries {
 		builder = append(builder, entry.Path...)
+		builder = append(builder, 0x1f)
+		builder = append(builder, entry.Name...)
 		if shell.settings.isFavorite(entry.Path) {
 			builder = append(builder, 0x02)
 		}

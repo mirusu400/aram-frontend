@@ -65,6 +65,11 @@ type shellUI struct {
 	recentSelectedPath   string
 	homeContainer        *widget.Container
 	homeSearchInput      *imeTextInput
+	homeHeading          *widget.Text
+	homeFileButton       *widget.Button
+	homeClearButton      *widget.Button
+	homeRowIdle          *euiimage.NineSlice
+	homeRowActive        *euiimage.NineSlice
 	homeActionsIcon      *widget.GraphicImage
 	homeBody             *widget.Container
 	homeScroll           *widget.ScrollContainer
@@ -138,7 +143,6 @@ func newShellUI(shell *Shell, design *ARAMDesignSystem) *shellUI {
 	// the modal scrim, so File/Settings dialogs float over it. It is built
 	// empty here and populated by syncHomeSurface. It uses the active skin throughout.
 	view.homeContainer = widget.NewContainer(
-		widget.ContainerOpts.BackgroundImage(euiimage.NewNineSliceColor(design.Palette.SurfaceRaised)),
 		widget.ContainerOpts.Layout(widget.NewAnchorLayout()),
 	)
 	view.homeContainer.GetWidget().SetVisibility(widget.Visibility_Hide)
@@ -176,7 +180,7 @@ func (u *shellUI) sync(shell *Shell) {
 		u.closeMenu()
 	}
 	u.toolbarTitle.GetWidget().SetVisibility(visibility(
-		platformUsesTouchLayout() || outsideWidth >= 760,
+		platformUsesTouchLayout() || outsideWidth >= 760 && !shell.showHomeSurface(),
 	))
 	if u.buildStampText != nil {
 		u.buildStampText.GetWidget().SetVisibility(visibility(outsideWidth >= 700))
@@ -187,7 +191,7 @@ func (u *shellUI) sync(shell *Shell) {
 			u.updateBadgeTip.Label = shell.updateNoticeTooltip()
 		}
 	}
-	u.statusMeta.GetWidget().SetVisibility(visibility(outsideWidth >= 700))
+	u.statusMeta.GetWidget().SetVisibility(visibility(outsideWidth >= 700 && !shell.showHomeSurface()))
 	u.syncStatusIndicators(shell, outsideWidth)
 	for id, button := range u.toolbarButtons {
 		visible := true
@@ -213,6 +217,9 @@ func (u *shellUI) sync(shell *Shell) {
 	))
 	if shell.input == nil {
 		u.toolbarTitle.Label = shell.tr("No title loaded")
+		if platformUsesTouchLayout() && shell.showHomeSurface() {
+			u.toolbarTitle.Label = "ARAM"
+		}
 	} else {
 		u.toolbarTitle.Label = shorten(shell.input.DisplayName, 52)
 	}

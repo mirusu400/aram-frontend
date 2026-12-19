@@ -1,12 +1,50 @@
 package frontend
 
 import (
+	"image"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/ebitenui/ebitenui/widget"
+	"github.com/hajimehoshi/ebiten/v2"
 )
+
+func TestHomeKeepsLongTitlesInsideResizableRows(t *testing.T) {
+	isolateSettledSettings(t)
+	shell := NewShell(NullBackend{}, nil, "")
+	shell.settings.ShowVirtualKeypad = false
+	path := filepath.Join(t.TempDir(), "long.dat")
+	shell.settings.RecentFiles = []RecentEntry{{Path: path, Name: strings.Repeat("아주 긴 게임 제목 ", 20)}}
+	shell.settings.FavoriteFiles = []string{path}
+	for _, size := range []image.Point{{X: 1360, Y: 760}, {X: 320, Y: 360}} {
+		width, height := shell.Layout(size.X, size.Y)
+		view := shell.interfaceUI
+		view.sync(shell)
+		screen := ebiten.NewImage(width, height)
+		view.ui.Draw(screen)
+		screen.Dispose()
+
+		launcher := view.homeContainer.GetWidget().Rect
+		if launcher.Dx() > shell.px(homeLauncherMaxWidth) || launcher.Min.X != width-launcher.Max.X {
+			t.Fatalf("%v launcher is not centered within its width limit: %v", size, launcher)
+		}
+		search := view.homeSearchInput.GetWidget().Rect
+		clear := view.homeClearButton.GetWidget().Rect
+		if search.Dy() < shell.px(homeSearchFieldHeight) || search.Max.X > clear.Min.X || !clear.In(launcher) {
+			t.Fatalf("%v search %v and clear button %v do not fit launcher %v", size, search, clear, launcher)
+		}
+		row := view.homeRowContainers[path]
+		if row == nil || len(row.Children()) < 2 {
+			t.Fatalf("%v launcher is missing the favorite row or its star", size)
+		}
+		content, star := row.Children()[0].GetWidget().Rect, row.Children()[1].GetWidget().Rect
+		if content.Empty() || star.Empty() || content.Max.X >= star.Min.X || !star.In(row.GetWidget().Rect) {
+			t.Fatalf("%v row content %v overlaps star %v in %v", size, content, star, row.GetWidget().Rect)
+		}
+	}
+}
 
 func TestHomeUpdatesEmptyStateWhenSearchStillHasNoMatches(t *testing.T) {
 	isolateSettledSettings(t)

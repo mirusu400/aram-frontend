@@ -269,7 +269,7 @@ func NewShell(backend Backend, picker Picker, initialPath string) *Shell {
 	if localized, ok := picker.(languageAwarePicker); ok {
 		localized.SetLanguage(language)
 	}
-	initialStatus := translate(language, "Ready - use File > Open File...")
+	initialStatus := translate(language, "Ready")
 	if isPreviewBackend(backend) {
 		initialStatus = translate(
 			language,
